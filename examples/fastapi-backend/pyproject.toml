@@ -1,0 +1,45 @@
+[project]
+name = "countersign-example"
+version = "0.0.0"
+description = "FastAPI example backend for Countersign."
+requires-python = ">=3.12"
+dependencies = [
+  "agent-tool-confirm[fastapi,postgres]",
+  "pydantic-settings>=2.16",
+  "uvicorn>=0.55",
+]
+
+[tool.uv.sources]
+agent-tool-confirm = { path = "../../python", editable = true }
+
+[dependency-groups]
+dev = ["httpx2>=2.17", "pyright>=1.1.414", "pytest>=9.2", "pytest-asyncio>=1.5", "ruff>=0.17", "aiosqlite>=0.22"]
+
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/countersign_example"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "ASYNC", "PT", "RET"]
+ignore = ["S101"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
