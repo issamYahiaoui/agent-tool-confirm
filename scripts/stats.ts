@@ -46,7 +46,9 @@ function run(cmd: string, args: string[], cwd = ROOT): string {
 }
 
 function codeLines(...paths: string[]): number {
-  const report = JSON.parse(run('scc', ['--format', 'json', '--no-cocomo', ...paths])) as { Code: number }[];
+  const exclude = 'node_modules,.next,.venv,dist,coverage,test-results,.wrangler';
+  const args = ['--format', 'json', '--no-cocomo', `--exclude-dir=${exclude}`, ...paths];
+  const report = JSON.parse(run('scc', args)) as { Code: number }[];
   return report.reduce((sum, lang) => sum + lang.Code, 0);
 }
 
@@ -154,6 +156,7 @@ function render(stats: Stats, ts: Bench, py: Bench): string {
     '|---|---|---|---|',
     `| Library source | ${stats.loc.tsSource} lines | ${stats.loc.pySource} lines | \`scc\` code lines in \`ts/src\`, \`python/src\` |`,
     `| Tests | ${stats.loc.tsTests} lines, ${stats.tests.ts.count} tests | ${stats.loc.pyTests} lines, ${stats.tests.py.count} tests | \`scc\`; Vitest and pytest reports |`,
+    `| Example app | ${stats.loc.examples} lines | | NestJS and FastAPI backends and the Next.js card, \`scc\` on \`examples/\` |`,
     `| Line coverage | ${stats.tests.ts.coveragePct}% | ${stats.tests.py.coveragePct}% | V8 coverage; coverage.py |`,
     `| Test suite wall time | ${stats.tests.ts.wallSeconds} s | ${stats.tests.py.wallSeconds} s | whole suite incl. PGlite / SQLite stores |`,
     `| Direct runtime dependencies | ${stats.deps.ts.length} (${stats.deps.ts.join(', ')}) | ${stats.deps.py.length} (${stats.deps.py.map((d) => d.split(/[<>=]/)[0]).join(', ')}) | \`dependencies\` in package.json / pyproject.toml; extras are optional |`,

@@ -9,3 +9,4 @@ spec/vectors.json
 CHANGELOG.md
 site/public/
 *.md
+examples/web/next-env.d.ts
