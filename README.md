@@ -91,7 +91,7 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 
 ## Headline number
 
-Signing and then confirming a tool call costs about 19 µs p50 in Node and 59 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes. Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
+<!-- HEADLINE:START -->Signing and then confirming a tool call costs 19.33 µs p50 in Node and 94.17 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes.<!-- HEADLINE:END --> Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
 
 ## By the numbers
 
@@ -100,17 +100,18 @@ Signing and then confirming a tool call costs about 19 µs p50 in Node and 59 µ
 |---|---|---|---|
 | Library source | 588 lines | 471 lines | `scc` code lines in `ts/src`, `python/src` |
 | Tests | 461 lines, 71 tests | 357 lines, 73 tests | `scc`; Vitest and pytest reports |
+| Example app | 1269 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 98.35% | 98.07% | V8 coverage; coverage.py |
-| Test suite wall time | 3.75 s | 2.6 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.75 s | 2.55 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 19.2 KB packed | 14.6 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 19.5 KB packed | 14.9 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
-| Sign, HMAC (p50 / p95) | 13.21 / 22.78 µs | 40.04 / 65.36 µs | `preview()`, 1000 runs after warm-up |
-| Verify, HMAC (p50 / p95) | 8.86 / 15.96 µs | 11.25 / 13.69 µs | `inspect()`: signature, expiry, schema |
-| Preview + confirm, HMAC (p50 / p95) | 18.8 / 35.24 µs | 58.71 / 87.69 µs | with the in-memory spent store |
-| Sign / verify, Ed25519 (p50) | 48.02 / 128.97 µs | 72.96 / 140.76 µs | node:crypto; `cryptography` |
+| Sign, HMAC (p50 / p95) | 19.49 / 40.53 µs | 56.97 / 87.27 µs | `preview()`, 1000 runs after warm-up |
+| Verify, HMAC (p50 / p95) | 13.4 / 23.6 µs | 14.87 / 23.95 µs | `inspect()`: signature, expiry, schema |
+| Preview + confirm, HMAC (p50 / p95) | 19.33 / 43.65 µs | 94.17 / 139.23 µs | with the in-memory spent store |
+| Sign / verify, Ed25519 (p50) | 47.9 / 133.74 µs | 143.66 / 172.99 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `924a687`, 2026-12-01. Size and test rows: commit `924a687`, 2026-12-01. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `40793b5`, 2026-12-01. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works

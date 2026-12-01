@@ -12,6 +12,7 @@ const STATS = join(ROOT, 'bench/results/stats.json');
 const README = join(ROOT, 'README.md');
 const START = '<!-- NUMBERS:START -->';
 const END = '<!-- NUMBERS:END -->';
+const HEADLINE = /<!-- HEADLINE:START -->[\s\S]*?<!-- HEADLINE:END -->/;
 
 interface Stats {
   commit: string;
@@ -171,6 +172,17 @@ function render(stats: Stats, ts: Bench, py: Bench): string {
   return `${START}\n${rows.join('\n')}\n\n${footer}\n${END}`;
 }
 
+function headline(ts: Bench, py: Bench): string {
+  const node = ts.results['HS256'];
+  const cpython = py.results['HS256'];
+  if (!node || !cpython) throw new Error('bench results lack HS256');
+  return (
+    `<!-- HEADLINE:START -->Signing and then confirming a tool call costs ${node.round_trip.p50_us} µs p50 in Node ` +
+    `and ${cpython.round_trip.p50_us} µs in CPython with HMAC-SHA256 and the in-memory store; a token for a ` +
+    `four-argument call is ${node.token_bytes} bytes.<!-- HEADLINE:END -->`
+  );
+}
+
 function readJson(path: string): unknown {
   return JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 }
@@ -183,8 +195,13 @@ function renderedReadme(): { current: string; expected: string } {
     readJson('bench/results/python.json') as Bench,
   );
   const pattern = new RegExp(`${START}[\\s\\S]*?${END}`);
-  if (!pattern.test(current)) throw new Error(`README.md has no ${START} … ${END} block`);
-  return { current, expected: current.replace(pattern, block) };
+  if (!pattern.test(current) || !HEADLINE.test(current))
+    throw new Error('README.md lacks the NUMBERS or HEADLINE markers');
+  const line = headline(
+    readJson('bench/results/ts.json') as Bench,
+    readJson('bench/results/python.json') as Bench,
+  );
+  return { current, expected: current.replace(pattern, block).replace(HEADLINE, line) };
 }
 
 const command = process.argv[2];

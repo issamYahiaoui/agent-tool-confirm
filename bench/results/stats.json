@@ -1,12 +1,12 @@
 {
-  "commit": "924a687",
+  "commit": "40793b5",
   "date": "2026-12-01",
   "loc": {
     "tsSource": 588,
     "pySource": 471,
     "tsTests": 461,
     "pyTests": 357,
-    "examples": 373823
+    "examples": 1269
   },
   "tests": {
     "ts": {
@@ -17,15 +17,19 @@
     "py": {
       "count": 73,
       "coveragePct": 98.07,
-      "wallSeconds": 2.6
+      "wallSeconds": 2.55
     }
   },
   "deps": {
-    "ts": ["zod"],
-    "py": ["pydantic>=2.14,<3"]
+    "ts": [
+      "zod"
+    ],
+    "py": [
+      "pydantic>=2.14,<3"
+    ]
   },
   "build": {
-    "npmPackedBytes": 19665,
-    "wheelBytes": 14913
+    "npmPackedBytes": 20006,
+    "wheelBytes": 15291
   }
 }
