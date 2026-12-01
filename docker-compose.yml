@@ -1,0 +1,44 @@
+# Brings up the example: Postgres, both backends sharing one spent-token table, and the web card.
+#   docker compose up --build      then open http://localhost:3000
+x-countersign-env: &countersign-env
+  # Demo-only secret, shared so a token minted by one backend verifies in the other.
+  COUNTERSIGN_SECRET: ${COUNTERSIGN_SECRET:-ZGVtby1vbmx5LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24}
+  COUNTERSIGN_KID: demo-1
+  DATABASE_URL: postgres://countersign:countersign@postgres:5432/countersign
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: countersign
+      POSTGRES_PASSWORD: countersign
+      POSTGRES_DB: countersign
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U countersign']
+      interval: 2s
+      retries: 20
+
+  nest-backend:
+    build: { context: ., dockerfile: examples/nest-backend/Dockerfile }
+    environment:
+      <<: *countersign-env
+      PORT: 3001
+    ports: ['3001:3001']
+    depends_on: { postgres: { condition: service_healthy } }
+
+  # Starts after the NestJS backend, which applies the Drizzle migration for the shared table.
+  fastapi-backend:
+    build: { context: ., dockerfile: examples/fastapi-backend/Dockerfile }
+    environment: *countersign-env
+    ports: ['3002:3002']
+    depends_on: { nest-backend: { condition: service_healthy } }
+
+  web:
+    build: { context: ., dockerfile: examples/web/Dockerfile }
+    environment:
+      NEST_BACKEND_URL: http://nest-backend:3001
+      FASTAPI_BACKEND_URL: http://fastapi-backend:3002
+    ports: ['3000:3000']
+    depends_on:
+      nest-backend: { condition: service_healthy }
+      fastapi-backend: { condition: service_healthy }
