@@ -1,9 +1,9 @@
 # Roadmap
 
-One milestone per working session. Do the first unchecked one, tick it, stop.
+v1 milestones. All done; further work comes from `BACKLOG.md` (STANDARDS 4.16).
 
-- [ ] M1 TypeScript core: sign, verify, single-use store port, tests, CI
-- [ ] M2 Python core with shared cross-language test vectors
-- [ ] M3 NestJS guard and FastAPI dependency; Postgres store
-- [ ] M4 Example app with the approve card
-- [ ] M5 Threat model, README, logo and banner, ADRs
+- [x] M1 TypeScript core: sign, verify, single-use store port, tests, CI
+- [x] M2 Python core with shared cross-language test vectors
+- [x] M3 NestJS guard and FastAPI dependency; Postgres store
+- [x] M4 Example app with the approve card
+- [x] M5 Threat model, README, logo and banner, ADRs

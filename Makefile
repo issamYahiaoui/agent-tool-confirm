@@ -1,0 +1,53 @@
+.PHONY: install dev build test lint typecheck vectors stats stats-check bench demo e2e
+
+install:
+	pnpm install --frozen-lockfile
+	cd python && uv sync --all-extras --frozen
+	cd examples/fastapi-backend && uv sync --frozen
+
+## Whole example stack: Postgres, NestJS and FastAPI backends, web card on :3000
+dev:
+	docker compose up --build
+
+build:
+	pnpm -r build
+
+lint:
+	pnpm lint
+	cd python && uv run ruff check . && uv run ruff format --check .
+	cd examples/fastapi-backend && uv run ruff check . && uv run ruff format --check .
+
+typecheck: build
+	pnpm typecheck
+	cd python && uv run pyright
+	cd examples/fastapi-backend && uv run pyright
+
+test: build
+	pnpm test
+	cd python && uv run pytest
+	cd examples/fastapi-backend && uv run pytest
+
+## Regenerate the cross-language vectors (both suites must still pass)
+vectors:
+	pnpm --filter agent-tool-confirm vectors
+
+## "By the numbers": measure, then render the README table
+stats:
+	node scripts/stats.ts collect
+	node scripts/stats.ts render
+
+## Fails if the README table no longer matches the committed numbers
+stats-check:
+	node scripts/stats.ts check
+
+bench:
+	pnpm --filter agent-tool-confirm bench
+	cd python && uv run python scripts/bench.py
+
+## Short demo GIF and walkthrough video, recorded from the running stack
+demo:
+	node demo/record.ts
+
+## Browser test against a running stack (make dev)
+e2e:
+	pnpm --filter @countersign-example/web e2e

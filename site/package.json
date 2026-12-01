@@ -1,0 +1,13 @@
+{
+  "name": "@countersign/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "devDependencies": {
+    "marked": "^18.4.0",
+    "wrangler": "4.170.0"
+  }
+}

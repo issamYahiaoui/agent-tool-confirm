@@ -1,0 +1,10 @@
+packages:
+  - ts
+  - examples/nest-backend
+  - examples/web
+  - site
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
+  - '@electric-sql/pglite'
