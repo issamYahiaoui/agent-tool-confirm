@@ -40,7 +40,7 @@ stats:
 stats-check:
 	node scripts/stats.ts check
 
-bench: build
+bench:
 	pnpm --filter agent-tool-confirm bench
 	cd python && uv run python scripts/bench.py
 
