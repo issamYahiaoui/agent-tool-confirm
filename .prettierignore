@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+**/dist/
+**/coverage/
+**/.next/
+**/.open-next/
+**/migrations/meta/
+python/
+spec/vectors.json
+CHANGELOG.md
+site/public/
+*.md
