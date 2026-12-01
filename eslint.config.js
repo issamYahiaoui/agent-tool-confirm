@@ -14,6 +14,7 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'python/**',
       'site/public/**',
+      'site/.wrangler/**',
     ],
   },
   js.configs.recommended,

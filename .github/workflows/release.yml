@@ -1,0 +1,110 @@
+name: Release
+
+# Runs only after CI passed on main: release, regenerate the demo, deploy and smoke-test.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.semrel.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, ref: main }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Start below 1.0.0
+        # semantic-release starts at 1.0.0 when no tag exists; a v0.0.0 tag on the root commit keeps 0.x.
+        run: |
+          if [ -z "$(git tag --list 'v*')" ]; then
+            git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -1)"
+            git push origin v0.0.0
+          fi
+      - id: semrel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npx --yes
+          -p semantic-release@25.0.9
+          -p @semantic-release/changelog@7.0.0
+          -p @semantic-release/git@11.0.1
+          -p @semantic-release/exec@7.1.0
+          -p @semantic-release/npm@13.2.0
+          -p @semantic-release/github@12.0.11
+          -p conventional-changelog-conventionalcommits@10.4.1
+          semantic-release
+
+  demo:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: docker compose up -d --build --wait
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - run: make demo
+      - name: Commit the regenerated demo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/demo.gif assets/demo.mp4 assets/demo.png docs/walkthrough.mp4
+          git diff --cached --quiet || git commit -m "chore(demo): regenerate for v${{ needs.release.outputs.version }} [skip ci]"
+          git push origin HEAD:main
+      - name: Attach to the release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: gh release upload "v${{ needs.release.outputs.version }}" assets/demo.gif docs/walkthrough.mp4 --clobber
+
+  deploy:
+    needs: [release, demo]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Skip without Cloudflare secrets
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice title=Deploy skipped::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set."
+      - uses: actions/checkout@v7
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with: { ref: main }
+      - uses: pnpm/action-setup@v6
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+      - uses: actions/setup-node@v7
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with: { node-version: 22, cache: pnpm }
+      - name: Build and deploy the site
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        id: deploy
+        run: |
+          pnpm install --frozen-lockfile
+          node site/build.ts "${{ needs.release.outputs.version }}"
+          cd site && pnpm exec wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          if node site/smoke.ts "${{ steps.deploy.outputs.url }}" "${{ needs.release.outputs.version }}"; then exit 0; fi
+          gh release edit "v${{ needs.release.outputs.version }}" --notes-file <(gh release view "v${{ needs.release.outputs.version }}" --json body -q .body; printf '\n\n> [!WARNING]\n> The smoke test of the deployed site failed. See the release workflow run.\n')
+          exit 1

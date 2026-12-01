@@ -1,0 +1,10 @@
+// Static site on Cloudflare Workers (assets only, no Worker script). Deployed by CI after each release.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "agent-tool-confirm",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+  },
+}

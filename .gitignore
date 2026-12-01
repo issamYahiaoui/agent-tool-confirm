@@ -17,5 +17,5 @@ htmlcov/
 *.tsbuildinfo
 test-results/
 playwright-report/
-site/public/media/
+site/public/
 .tmp/
