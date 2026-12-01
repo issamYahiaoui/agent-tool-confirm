@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="Countersign: human approval for destructive agent tool calls">
+  <rect width="1280" height="320" rx="24" fill="#0d1117"/>
+  <g transform="translate(96 88) scale(6)" fill="none" stroke="#a78bfa" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14.5 3.5l6 6-8.5 8.5H6v-6z"/>
+    <path d="M10.5 13.5l-1.5 1.5"/>
+    <path d="M3 21h18"/>
+  </g>
+  <text x="300" y="158" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="72" font-weight="700" fill="#fafafa">Countersign</text>
+  <text x="302" y="212" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="25" fill="#a1a1aa">Human approval for destructive agent tool calls.</text>
+  <text x="302" y="250" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="25" fill="#a1a1aa">The model cannot change the arguments between preview and execution.</text>
+</svg>
