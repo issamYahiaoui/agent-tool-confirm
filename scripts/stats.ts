@@ -47,9 +47,11 @@ function run(cmd: string, args: string[], cwd = ROOT): string {
 }
 
 function codeLines(...paths: string[]): number {
-  const exclude = 'node_modules,.next,.venv,dist,coverage,test-results,.wrangler';
-  const args = ['--format', 'json', '--no-cocomo', `--exclude-dir=${exclude}`, ...paths];
-  const report = JSON.parse(run('scc', args)) as { Code: number }[];
+  // Only tracked files, so local build output (.next, next-env.d.ts, dist) never counts.
+  const files = run('git', ['ls-files', '--', ...paths])
+    .split('\n')
+    .filter(Boolean);
+  const report = JSON.parse(run('scc', ['--format', 'json', '--no-cocomo', ...files])) as { Code: number }[];
   return report.reduce((sum, lang) => sum + lang.Code, 0);
 }
 
