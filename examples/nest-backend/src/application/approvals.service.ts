@@ -36,6 +36,7 @@ export class ApprovalsService {
   }
 
   reset(): Promise<void> {
+    this.agent.reset();
     return this.customers.reset();
   }
 

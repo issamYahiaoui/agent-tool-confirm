@@ -11,6 +11,10 @@ import type { Customer } from '../domain/customer.ts';
 export class ScriptedAgent extends AgentPort {
   #turn = 0;
 
+  reset(): void {
+    this.#turn = 0;
+  }
+
   proposeNext(customers: readonly Customer[]): ToolCall | undefined {
     const [target] = customers;
     if (!target) return undefined;

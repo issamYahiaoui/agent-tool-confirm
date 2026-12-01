@@ -56,4 +56,5 @@ class ApprovalsService:
         return await self._customers.list()
 
     async def reset(self) -> None:
+        self._agent.reset()
         await self._customers.reset()

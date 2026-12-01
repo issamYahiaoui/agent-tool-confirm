@@ -11,6 +11,9 @@ class ScriptedAgent:
     def __init__(self) -> None:
         self._turn = 0
 
+    def reset(self) -> None:
+        self._turn = 0
+
     def propose_next(self, customers: list[Customer]) -> ToolCall | None:
         if not customers:
             return None

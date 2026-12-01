@@ -11,6 +11,7 @@ class AgentPort(Protocol):
     """Whatever decides which tool to call: an LLM in production, a script in the demo."""
 
     def propose_next(self, customers: list[Customer]) -> ToolCall | None: ...
+    def reset(self) -> None: ...
 
 
 class CustomerRepository(Protocol):
