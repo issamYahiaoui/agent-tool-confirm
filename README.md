@@ -1,9 +1,201 @@
+<p align="center">
+  <img src="assets/banner-light.svg#gh-light-mode-only" alt="Countersign: human approval for destructive agent tool calls" width="100%">
+  <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Countersign: human approval for destructive agent tool calls" width="100%">
+</p>
+
 # ✍️ Countersign
 
 Human approval for destructive agent tool calls, as a small library: the model cannot change the arguments between preview and execution.
 
-> [!NOTE]
-> Under construction. See `SPEC.md` for what is being built and `ROADMAP.md` for progress.
+[![CI](https://github.com/issamYahiaoui/agent-tool-confirm/actions/workflows/ci.yml/badge.svg)](https://github.com/issamYahiaoui/agent-tool-confirm/actions/workflows/ci.yml)
+![Node 22 and Python 3.12](https://img.shields.io/badge/node%2022%20%C2%B7%20python%203.12-555)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+<p align="center">
+  <a href="assets/demo.mp4"><img src="assets/demo.gif" alt="The approval card: the agent proposes refund_payment for cus_1001, the human approves, the refund runs once, and sending the same token again returns 409 spent." width="820"></a>
+</p>
+
+[Still image](assets/demo.png) · [Walkthrough video, 84 s, with captions](docs/walkthrough.mp4) · Live site: deployed by CI to Cloudflare Workers on every release (see [Deployment](#deployment)).
+
+## Quickstart
+
+```bash
+git clone https://github.com/issamYahiaoui/agent-tool-confirm && cd agent-tool-confirm
+docker compose up --build
+open http://localhost:3000
+```
+
+That starts Postgres, a NestJS backend, a FastAPI backend and the Next.js approve card. Both backends share
+one secret and one spent-token table, so a token minted by one is confirmed, once, by either.
+
+## Use it
+
+TypeScript (Node 22, one runtime dependency):
+
+```ts
+import { Countersign, HmacKey, MemorySpentTokenStore } from 'agent-tool-confirm';
+
+const countersign = new Countersign({
+  signer: new HmacKey({ kid: 'k1', secret: process.env.COUNTERSIGN_SECRET! }), // base64url, >= 32 bytes
+  store: new MemorySpentTokenStore(), // or PostgresSpentTokenStore from 'agent-tool-confirm/drizzle'
+});
+
+// 1. The model proposed a call. Sign it and show the human the preview.
+const { token, call, expiresAt } = countersign.preview({
+  name: 'refund_payment',
+  arguments: { customerId: 'cus_1001', amountCents: 4999 },
+});
+
+// 2. The human approved. The server gets the call back from the token, once.
+const verified = await countersign.confirm(token, { tool: 'refund_payment' });
+await refunds.run(verified.call.arguments); // never read arguments from the request
+```
+
+Python (3.12+, one runtime dependency):
+
+```python
+from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore
+
+countersign = Countersign(signer=HmacKey(kid="k1", secret=secret), store=MemorySpentTokenStore())
+preview = countersign.preview({"name": "refund_payment", "arguments": {"customerId": "cus_1001", "amountCents": 4999}})
+verified = await countersign.confirm(preview.token, tool="refund_payment")
+```
+
+NestJS guard and FastAPI dependency: the handler receives the verified call and never reads tool arguments from the request.
+
+```ts
+@Post('refunds/confirm')
+@Countersigned({ tool: 'refund_payment' }) // token in the x-countersign-token header
+confirm(@CountersignedCall() verified: VerifiedCall) {
+  return this.refunds.run(verified.call.arguments);
+}
+```
+
+```python
+@app.post("/refunds/confirm")
+async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(countersign, tool="refund_payment"))]):
+    return await refunds.run(verified.call.arguments)
+```
+
+| Error code | Meaning | HTTP status in the integrations |
+|---|---|---|
+| `malformed` | not a Countersign token, or the payload does not parse | 400 |
+| `invalid_call` | `preview` refused the call: bad name, or arguments that are not plain JSON | 400 |
+| `unknown_key` | key id or algorithm not held by this verifier | 401 |
+| `bad_signature` | the token was altered or signed with another key | 401 |
+| `wrong_tool` | valid token for another tool; left unspent | 403 |
+| `spent` | already confirmed or rejected | 409 |
+| `expired` | past `exp` (default TTL 300 s, at most one day) | 410 |
+
+Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Registry publishing is configured but switched off while the repository is private.
+
+## Headline number
+
+Signing and then confirming a tool call costs about 19 µs p50 in Node and 59 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes. Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
+
+## By the numbers
+
+<!-- NUMBERS:START -->
+| What | TypeScript | Python | How it was measured |
+|---|---|---|---|
+| Library source | 588 lines | 471 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 461 lines, 71 tests | 357 lines, 73 tests | `scc`; Vitest and pytest reports |
+| Line coverage | 98.35% | 98.07% | V8 coverage; coverage.py |
+| Test suite wall time | 3.75 s | 2.6 s | whole suite incl. PGlite / SQLite stores |
+| Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
+| Package size | 19.2 KB packed | 14.6 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
+| Sign, HMAC (p50 / p95) | 13.21 / 22.78 µs | 40.04 / 65.36 µs | `preview()`, 1000 runs after warm-up |
+| Verify, HMAC (p50 / p95) | 8.86 / 15.96 µs | 11.25 / 13.69 µs | `inspect()`: signature, expiry, schema |
+| Preview + confirm, HMAC (p50 / p95) | 18.8 / 35.24 µs | 58.71 / 87.69 µs | with the in-memory spent store |
+| Sign / verify, Ed25519 (p50) | 48.02 / 128.97 µs | 72.96 / 140.76 µs | node:crypto; `cryptography` |
+
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `924a687`, 2026-12-01. Size and test rows: commit `924a687`, 2026-12-01. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+<!-- NUMBERS:END -->
+
+## How it works
+
+```mermaid
+sequenceDiagram
+  participant M as Model / agent loop
+  participant S as Your server + Countersign
+  participant H as Human
+  participant DB as Spent-token store
+  M->>S: proposes refund_payment {customerId, amountCents}
+  S->>S: preview(): sign canonical JSON of the call (HMAC or Ed25519), exp = now + TTL
+  S->>H: approval card: tool, arguments, token
+  H->>S: Approve (sends only the token)
+  S->>S: confirm(): verify key id, signature, expiry, tool name
+  S->>DB: markSpent(jti) — atomic insert
+  DB-->>S: first use
+  S->>S: execute the call stored in the token
+```
+
+A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
+
+The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, or Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)). There is no session and no pending-approval table: the token is the pending approval.
+
+## Threat model
+
+What it prevents:
+
+- **Argument swap.** Between preview and execution the model, a prompt injection, or a tampered client changes `amountCents` or `customerId`. The server executes only what is inside the signed token, so any change fails as `bad_signature`.
+- **Replay.** The same approval used twice, by a retrying agent or a copied request. The first `confirm` (or `reject`) spends the token id atomically; every later use fails as `spent`, across processes when the store is Postgres.
+- **Stale approval.** A token approved hours later, after the context changed. Tokens expire (default 5 minutes).
+- **Approval reuse across tools.** A token for `refund_payment` sent to the `delete_customer` endpoint. Passing `tool` to `confirm` (the integrations do) refuses it as `wrong_tool` without spending it.
+- **Algorithm confusion and unknown keys.** The algorithm is fixed per key id on the server; a token claiming another algorithm, or an unknown key id, fails before any signature check.
+
+What it does not do:
+
+- **It does not decide who may approve.** Anyone holding the token can confirm it. Authenticate and authorise the approver in your own route, before the guard.
+- **It does not judge whether the call is a good idea.** It guarantees that what was shown is what runs, nothing more. A human who approves a bad call gets that call.
+- **It does not protect the key.** Anyone with the HMAC secret can mint tokens. Keep it server-side; use Ed25519 if some services should verify without being able to sign.
+- **It does not hide arguments.** The payload is signed, not encrypted. Do not put secrets in tool arguments.
+- **It does not make execution exactly-once.** A token is spent before the tool runs. If the tool then fails, the approval is used up and the agent must ask again; make tools idempotent where retries matter.
+- **The in-memory store only covers one process.** Behind a load balancer, use the Postgres store.
+
+## Design decisions and tradeoffs
+
+- **Own token format, not JWT.** Six fixed fields, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
+- **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
+- **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
+- **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
+- **No telemetry in the library yet.** It has no I/O of its own besides the store; spans belong in your tool executor. ([ADR 0005](docs/adr/0005-observability-scope.md))
+
+## When not to use this
+
+- Your agent runs inside one SDK's loop and you never leave it. [Vercel AI SDK `toolApproval`](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling), [OpenAI Agents SDK `needs_approval`](https://openai.github.io/openai-agents-python/human_in_the_loop/) or [LangGraph `interrupt()`](https://github.com/langchain-ai/langgraph) are already there and know that loop's state.
+- You need approval workflows: multiple approvers, roles, escalation, notifications or an audit UI. That is a product; this is a building block.
+- You need exactly-once execution of the tool itself. Countersign makes the approval single-use; the side effect still needs idempotency.
+- The tool is reversible and cheap. Confirmation fatigue is a real cost; ask for approval where a mistake hurts.
+
+## Comparison
+
+| | Countersign | AI SDK `toolApproval` | OpenAI Agents SDK `needs_approval` | LangGraph `interrupt()` |
+|---|---|---|---|---|
+| Where approval state lives | in a signed token; spent ids in a store | the message history of the run | serialised `RunState` | the graph checkpoint |
+| Works across SDKs and services | yes, any HTTP boundary | AI SDK only | Agents SDK only | LangGraph only |
+| Arguments bound to the approval | signed; any change is rejected | the pending tool call in the run | the pending tool call in the run state | whatever the node resumes with |
+| Single use enforced | yes, atomic store | by the run loop | by the run loop | by the checkpoint |
+| Languages | TypeScript and Python, same tokens | TypeScript | Python and TypeScript (separate SDKs) | Python and TypeScript |
+
+The SDK features are the better choice inside their own loop. Countersign is for the case where the preview and the execution happen in different requests, processes or languages, and the server must not trust what comes back.
+
+## Deployment
+
+CI deploys a static site with these docs, the demo, the walkthrough video and the latest benchmark table to Cloudflare Workers (static assets) after every release, then smoke-tests the live URL. The job skips with a notice when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Config: [`site/wrangler.jsonc`](site/wrangler.jsonc).
+
+## Development
+
+`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, and `make vectors` regenerates the cross-language vectors. Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
+
+## Roadmap
+
+v1 is in [`ROADMAP.md`](ROADMAP.md); what comes next is ranked in [`BACKLOG.md`](BACKLOG.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 <!-- SERIES:START -->
 ## Part of a series

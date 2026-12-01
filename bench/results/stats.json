@@ -1,0 +1,31 @@
+{
+  "commit": "924a687",
+  "date": "2026-12-01",
+  "loc": {
+    "tsSource": 588,
+    "pySource": 471,
+    "tsTests": 461,
+    "pyTests": 357,
+    "examples": 373823
+  },
+  "tests": {
+    "ts": {
+      "count": 71,
+      "coveragePct": 98.35,
+      "wallSeconds": 3.75
+    },
+    "py": {
+      "count": 73,
+      "coveragePct": 98.07,
+      "wallSeconds": 2.6
+    }
+  },
+  "deps": {
+    "ts": ["zod"],
+    "py": ["pydantic>=2.14,<3"]
+  },
+  "build": {
+    "npmPackedBytes": 19665,
+    "wheelBytes": 14913
+  }
+}
