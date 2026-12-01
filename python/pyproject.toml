@@ -1,0 +1,58 @@
+[project]
+name = "agent-tool-confirm"
+version = "0.0.0"
+description = "Human approval for destructive agent tool calls: the model cannot change the arguments between preview and execution."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.14,<3"]
+
+[project.optional-dependencies]
+ed25519 = ["cryptography>=46"]
+postgres = ["sqlalchemy[asyncio]>=2.1,<2.2", "psycopg[binary]>=3.3"]
+fastapi = ["fastapi>=0.165"]
+
+[project.urls]
+Repository = "https://github.com/issamYahiaoui/agent-tool-confirm"
+
+[dependency-groups]
+dev = [
+  "aiosqlite>=0.22",
+  "httpx2>=2.17",
+  "pyright>=1.1.414",
+  "pytest>=9.2",
+  "pytest-asyncio>=1.5",
+  "pytest-cov>=7.1",
+  "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_tool_confirm"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "ASYNC", "PT", "RET"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+"scripts/**" = ["S311"]
+
+[tool.pyright]
+include = ["src", "tests", "scripts"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
