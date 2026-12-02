@@ -8,6 +8,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/.next/**',
+      '**/.venv/**',
       '**/.open-next/**',
       '**/.wrangler/**',
       '**/node_modules/**',
