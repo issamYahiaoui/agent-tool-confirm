@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.0.0...v0.1.0) (2026-12-02)
+
+### Features
+
+* **examples:** add a FastAPI backend with the same routes and token format ([c9a7f26](https://github.com/issamYahiaoui/agent-tool-confirm/commit/c9a7f261b3b706ce1e0cc21a6651b7f0b160573e))
+* **examples:** add a NestJS backend with the guard and a scripted agent ([2db73a0](https://github.com/issamYahiaoui/agent-tool-confirm/commit/2db73a086174dfcc85d2c3a91369272e57847fd4))
+* **examples:** add a Next.js approve or reject card over both backends ([57f097e](https://github.com/issamYahiaoui/agent-tool-confirm/commit/57f097e035694ac56620bc7f6fbe5e22b5c4ff80))
+* **examples:** reset the scripted agent with the demo ([0f40c32](https://github.com/issamYahiaoui/agent-tool-confirm/commit/0f40c32645be3381302db6d4490c7d0daea4d085))
+* **example:** trace tool executions and count approval decisions in the FastAPI backend ([2c75786](https://github.com/issamYahiaoui/agent-tool-confirm/commit/2c75786a0800e9e754c9860b74040c095e52080d))
+* **example:** trace tool executions and count approval decisions in the NestJS backend ([fcd4865](https://github.com/issamYahiaoui/agent-tool-confirm/commit/fcd4865bdad56b6fef98e177328f8b448bc6f474))
+* **obs:** add the obs compose profile with grafana/otel-lgtm and the approvals dashboard ([6a59094](https://github.com/issamYahiaoui/agent-tool-confirm/commit/6a590941ac60f5d4fb4019744008c82ff4d2098c))
+* **python:** add a SQL spent-token store and FastAPI dependency ([1ffe4a7](https://github.com/issamYahiaoui/agent-tool-confirm/commit/1ffe4a758d5ca3b476b784df4fa8ae394cd80d56))
+* **python:** core with the same API and byte-identical tokens ([2ad29a6](https://github.com/issamYahiaoui/agent-tool-confirm/commit/2ad29a607ea20b97a56ae04ab5de57598450034b))
+* **ts:** add a NestJS guard, decorator and module ([a611034](https://github.com/issamYahiaoui/agent-tool-confirm/commit/a611034c15a3813edd65e681cf7c20b2ced3de12))
+* **ts:** add a Postgres spent-token store on Drizzle with migrations ([074d0fd](https://github.com/issamYahiaoui/agent-tool-confirm/commit/074d0fd874a81fbcdff7c4cb65cf2d01fb5a93c1))
+* **ts:** sign tool calls at preview and release them once at confirm ([e4a2f3e](https://github.com/issamYahiaoui/agent-tool-confirm/commit/e4a2f3e6c1333d9ee2ad1cbc4a737d88c9f71f62))
+
+### Bug Fixes
+
+* **example:** flush the FastAPI telemetry status line so container logs show it ([5b94e7f](https://github.com/issamYahiaoui/agent-tool-confirm/commit/5b94e7f1e6836516f8360fed84a7c39d8b4a80a7))
+* **python:** ship py.typed so type checkers see the package types ([5bc728c](https://github.com/issamYahiaoui/agent-tool-confirm/commit/5bc728c8568e81c541ac5bb80fb12e078738eba2))
+* **stats:** count only tracked files so local build output never changes the numbers ([66fa0a2](https://github.com/issamYahiaoui/agent-tool-confirm/commit/66fa0a2c0878db76104a81632c082ff451b00659))
+
 All notable changes are recorded here by semantic-release when commits land on `main`.
 Versions stay below 1.0.0 until the public API is stable.
 
