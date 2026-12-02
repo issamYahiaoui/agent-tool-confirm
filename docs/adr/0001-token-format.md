@@ -1,6 +1,6 @@
 # 0001. A small signed token instead of JWT
 
-Status: accepted · 2026-12-01
+Status: accepted · 2026-12-01 · amended by [0007](0007-audience-binding.md) (optional `aud`)
 
 ## Context
 

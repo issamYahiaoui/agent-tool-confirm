@@ -8,8 +8,9 @@ import { PostgresSpentTokenStore, migrationsFolder } from 'agent-tool-confirm/dr
 import { CountersignModule, Countersigned, CountersignedCall } from 'agent-tool-confirm/nestjs';
 ```
 
-- `preview(call)` signs `{ name, arguments }` into a short-lived token.
+- `preview(call, { audience })` signs `{ name, arguments }` into a short-lived token, optionally bound to one approver.
 - `inspect(token)` verifies without spending, for rendering the approval card.
-- `confirm(token, { tool })` verifies, spends and returns the signed call; `reject(token)` spends it without executing.
+- `confirm(token, { tool, audience })` verifies, spends and returns the signed call; `reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
+- `CountersignModule.forRoot({ countersign, audience })` takes a resolver that reads the approver from the request.
 
 See the [repository README](../README.md) for the threat model, the HTTP integrations and the numbers.

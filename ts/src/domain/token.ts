@@ -5,10 +5,15 @@ import { toolCallSchema, type ToolCall } from './tool-call.ts';
 
 /** Token prefix and format version. Bump it when the payload layout changes. */
 export const TOKEN_PREFIX = 'ctsg1';
+/** Longest audience (approver id) a token can be bound to. */
+export const MAX_AUDIENCE_LENGTH = 256;
 /** Upper bound on an encoded token, checked before any decoding work. */
 export const MAX_TOKEN_LENGTH = 64 * 1024;
 
 export type Algorithm = 'HS256' | 'EdDSA';
+
+/** An approver id a token can be bound to. */
+export const audienceSchema = z.string().min(1).max(MAX_AUDIENCE_LENGTH);
 
 const payloadSchema = z.strictObject({
   v: z.literal(1),
@@ -17,6 +22,7 @@ const payloadSchema = z.strictObject({
   jti: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().nonnegative(),
+  aud: audienceSchema.optional(),
   call: toolCallSchema,
 });
 
@@ -31,6 +37,8 @@ export interface TokenPayload {
   readonly iat: number;
   /** Expires at, Unix seconds. */
   readonly exp: number;
+  /** Who may confirm: for example the approving user's id. Absent on unbound tokens. */
+  readonly aud?: string;
   readonly call: ToolCall;
 }
 
@@ -81,7 +89,8 @@ function parsePayload(json: string): TokenPayload {
   if (!parsed.success) {
     throw new MalformedTokenError(`token payload is invalid: ${z.prettifyError(parsed.error)}`);
   }
-  return parsed.data;
+  const { aud, ...rest } = parsed.data;
+  return aud === undefined ? rest : { ...rest, aud };
 }
 
 function toBase64Url(text: string): string {

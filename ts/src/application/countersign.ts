@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
+  AudienceMismatchError,
   BadSignatureError,
   InvalidToolCallError,
   TokenExpiredError,
@@ -9,7 +10,13 @@ import {
   UnknownKeyError,
 } from '../domain/errors.ts';
 import { toolCallSchema, type ToolCall } from '../domain/tool-call.ts';
-import { assembleToken, decodeToken, signingInputFor, type TokenPayload } from '../domain/token.ts';
+import {
+  assembleToken,
+  audienceSchema,
+  decodeToken,
+  signingInputFor,
+  type TokenPayload,
+} from '../domain/token.ts';
 import type { Signer, Verifier } from '../ports/keys.ts';
 import type { SpentTokenStore } from '../ports/spent-token-store.ts';
 
@@ -40,6 +47,18 @@ export interface Preview {
   readonly jti: string;
   readonly issuedAt: number;
   readonly expiresAt: number;
+  /** The approver the token is bound to, if any. */
+  readonly audience?: string;
+}
+
+export interface PreviewOptions {
+  /** Overrides the instance TTL for this token, in seconds. */
+  readonly ttlSeconds?: number;
+  /**
+   * Binds the token to one approver, for example the user id of the person who must approve.
+   * `confirm` and `reject` then require the same value and refuse anyone else as `wrong_audience`.
+   */
+  readonly audience?: string;
 }
 
 /** A verified token. `call` is the call the human saw, never anything the model resent. */
@@ -49,11 +68,24 @@ export interface VerifiedCall {
   readonly kid: string;
   readonly issuedAt: number;
   readonly expiresAt: number;
+  /** The approver the token is bound to, if any. */
+  readonly audience?: string;
+}
+
+export interface InspectOptions {
+  /** The approver looking at the token. If given and the token is bound to someone else, it is refused. */
+  readonly audience?: string;
 }
 
 export interface SpendOptions {
   /** Tool the caller is about to execute. A token for any other tool is refused unspent. */
   readonly tool?: string;
+  /**
+   * The approver confirming, for example the authenticated user id. Required for a token bound
+   * to an audience: a missing or different value is refused as `wrong_audience`, unspent.
+   * Ignored for an unbound token.
+   */
+  readonly audience?: string;
 }
 
 const ttlSchema = z.number().int().min(1).max(MAX_TTL_SECONDS);
@@ -87,10 +119,11 @@ export class Countersign {
   }
 
   /** Signs the exact call into a short-lived, single-use token. */
-  preview(call: ToolCall, options: { ttlSeconds?: number } = {}): Preview {
+  preview(call: ToolCall, options: PreviewOptions = {}): Preview {
     const parsed = toolCallSchema.safeParse(call);
     if (!parsed.success) throw new InvalidToolCallError(z.prettifyError(parsed.error));
     const ttl = ttlSchema.parse(options.ttlSeconds ?? this.#ttl);
+    const audience = options.audience === undefined ? undefined : audienceSchema.parse(options.audience);
     const iat = Math.floor(this.#now());
     const payload: TokenPayload = {
       v: 1,
@@ -99,6 +132,7 @@ export class Countersign {
       jti: this.#newTokenId(),
       iat,
       exp: iat + ttl,
+      ...(audience === undefined ? {} : { aud: audience }),
       call: parsed.data,
     };
     const signingInput = signingInputFor(payload);
@@ -109,11 +143,15 @@ export class Countersign {
       jti: payload.jti,
       issuedAt: payload.iat,
       expiresAt: payload.exp,
+      ...(audience === undefined ? {} : { audience }),
     };
   }
 
-  /** Verifies signature and expiry without spending the token. Use it to render the approval card. */
-  inspect(token: string): VerifiedCall {
+  /**
+   * Verifies signature and expiry without spending the token. Use it to render the approval card.
+   * Pass `audience` to also refuse a token bound to a different approver.
+   */
+  inspect(token: string, options: InspectOptions = {}): VerifiedCall {
     const { payload, signingInput, signature } = decodeToken(token);
     const verifier = this.#verifiers.get(payload.kid);
     if (!verifier || verifier.alg !== payload.alg) {
@@ -125,18 +163,21 @@ export class Countersign {
     if (this.#now() > payload.exp + this.#leeway) {
       throw new TokenExpiredError(`token expired at ${new Date(payload.exp * 1000).toISOString()}`);
     }
+    if (options.audience !== undefined) checkAudience(payload.aud, options.audience);
     return {
       call: payload.call,
       jti: payload.jti,
       kid: payload.kid,
       issuedAt: payload.iat,
       expiresAt: payload.exp,
+      ...(payload.aud === undefined ? {} : { audience: payload.aud }),
     };
   }
 
   /**
    * The human approved: verify, spend, and return the call for the server to execute.
-   * Pass `tool` to refuse a token minted for a different tool, before it is spent.
+   * Pass `tool` to refuse a token minted for a different tool, and `audience` (the approver)
+   * for a token bound at preview; both are checked before the token is spent.
    */
   confirm(token: string, options: SpendOptions = {}): Promise<VerifiedCall> {
     return this.#spend(token, options);
@@ -152,10 +193,21 @@ export class Countersign {
     if (options.tool !== undefined && options.tool !== verified.call.name) {
       throw new ToolMismatchError(`token covers "${verified.call.name}", not "${options.tool}"`);
     }
+    checkAudience(verified.audience, options.audience);
     const fresh = await this.#store.markSpent(verified.jti, verified.expiresAt + this.#leeway);
     if (!fresh) throw new TokenSpentError(`token ${verified.jti} was already used`);
     return verified;
   }
+}
+
+/** A bound token needs the same approver; an unbound token accepts anyone. */
+function checkAudience(bound: string | undefined, presented: string | undefined): void {
+  if (bound === undefined || presented === bound) return;
+  throw new AudienceMismatchError(
+    presented === undefined
+      ? 'token is bound to an approver; pass the audience to confirm it'
+      : 'token is bound to a different approver',
+  );
 }
 
 function indexVerifiers(signer: Signer, extra: readonly Verifier[]): Map<string, Verifier> {

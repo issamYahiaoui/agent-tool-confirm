@@ -38,13 +38,21 @@ export class CountersignGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestLike>();
     const token = readHeader(request, this.#options.header ?? 'x-countersign-token');
     if (!token) throw httpError('missing_token', 'send the preview token in the request header');
-    request[VERIFIED_CALL] = await this.#spend(route, token);
+    const audience = await this.#options.audience?.(context);
+    request[VERIFIED_CALL] = await this.#spend(route, token, audience);
     return true;
   }
 
-  async #spend(route: CountersignedOptions, token: string): Promise<VerifiedCall> {
+  async #spend(
+    route: CountersignedOptions,
+    token: string,
+    audience: string | undefined,
+  ): Promise<VerifiedCall> {
     const countersign: Countersign = this.#options.countersign;
-    const spendOptions = route.tool === undefined ? {} : { tool: route.tool };
+    const spendOptions = {
+      ...(route.tool === undefined ? {} : { tool: route.tool }),
+      ...(audience === undefined ? {} : { audience }),
+    };
     try {
       return route.action === 'reject'
         ? await countersign.reject(token, spendOptions)

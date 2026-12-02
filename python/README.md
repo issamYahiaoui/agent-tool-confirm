@@ -9,8 +9,9 @@ from agent_tool_confirm.ed25519 import Ed25519Signer  # extra: ed25519
 from agent_tool_confirm.fastapi import countersigned  # extra: fastapi
 ```
 
-- `preview(call)` signs `{"name", "arguments"}` into a short-lived token.
+- `preview(call, audience=...)` signs `{"name", "arguments"}` into a short-lived token, optionally bound to one approver.
 - `inspect(token)` verifies without spending, for rendering the approval card.
-- `await confirm(token, tool=...)` verifies, spends and returns the signed call; `await reject(token)` spends it without executing.
+- `await confirm(token, tool=..., audience=...)` verifies, spends and returns the signed call; `await reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
+- `countersigned(countersign, tool=..., audience=current_user_id)` takes a FastAPI dependency that resolves the approver.
 
 See the [repository README](../README.md) for the threat model, the HTTP integrations and the numbers.

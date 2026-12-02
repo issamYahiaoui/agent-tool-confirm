@@ -8,6 +8,7 @@ from .adapters.memory_store import MemorySpentTokenStore
 from .application.countersign import Countersign, Preview, VerifiedCall
 from .domain.canonical_json import canonical_json
 from .domain.errors import (
+    AudienceMismatchError,
     BadSignatureError,
     CountersignError,
     ErrorCode,
@@ -24,6 +25,7 @@ from .ports import Signer, SpentTokenStore, Verifier
 
 __all__ = [
     "TOKEN_PREFIX",
+    "AudienceMismatchError",
     "BadSignatureError",
     "Countersign",
     "CountersignError",

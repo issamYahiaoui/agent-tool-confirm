@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
 from ..domain.errors import (
+    AudienceMismatchError,
     BadSignatureError,
     InvalidToolCallError,
     TokenExpiredError,
@@ -18,7 +19,7 @@ from ..domain.errors import (
     ToolMismatchError,
     UnknownKeyError,
 )
-from ..domain.token import TokenPayload, assemble_token, decode_token, signing_input_for
+from ..domain.token import Audience, TokenPayload, assemble_token, decode_token, signing_input_for
 from ..domain.tool_call import ToolCall
 from ..ports import Signer, SpentTokenStore, Verifier
 
@@ -27,6 +28,7 @@ MAX_TTL_SECONDS = 86_400
 
 _ttl = TypeAdapter(Annotated[int, Field(strict=True, ge=1, le=MAX_TTL_SECONDS)])
 _leeway = TypeAdapter(Annotated[int, Field(strict=True, ge=0, le=300)])
+_audience = TypeAdapter(Annotated[Audience, Field(strict=True)])
 
 
 class Preview(BaseModel):
@@ -39,6 +41,8 @@ class Preview(BaseModel):
     jti: str
     issued_at: int
     expires_at: int
+    audience: str | None = None
+    """The approver the token is bound to, if any."""
 
 
 class VerifiedCall(BaseModel):
@@ -51,6 +55,8 @@ class VerifiedCall(BaseModel):
     kid: str
     issued_at: int
     expires_at: int
+    audience: str | None = None
+    """The approver the token is bound to, if any."""
 
 
 def _random_token_id() -> str:
@@ -82,11 +88,22 @@ class Countersign:
         self._now = now
         self._new_token_id = new_token_id
 
-    def preview(self, call: ToolCall | Mapping[str, JsonValue], *, ttl_seconds: int | None = None) -> Preview:
-        """Sign the exact call into a short-lived, single-use token."""
+    def preview(
+        self,
+        call: ToolCall | Mapping[str, JsonValue],
+        *,
+        ttl_seconds: int | None = None,
+        audience: str | None = None,
+    ) -> Preview:
+        """Sign the exact call into a short-lived, single-use token.
+
+        Pass `audience` (for example the approving user's id) to bind the token to one approver:
+        `confirm` and `reject` then require the same value and refuse anyone else as `wrong_audience`.
+        """
         try:
             tool_call = call if isinstance(call, ToolCall) else ToolCall.model_validate(dict(call))
             ttl = _ttl.validate_python(self._ttl if ttl_seconds is None else ttl_seconds)
+            aud = None if audience is None else _audience.validate_python(audience)
         except ValidationError as error:
             raise InvalidToolCallError(str(error)) from None
         issued_at = math.floor(self._now())
@@ -99,6 +116,8 @@ class Countersign:
             exp=issued_at + ttl,
             call=tool_call,
         )
+        if aud is not None:
+            payload = payload.model_copy(update={"aud": aud})
         signing_input = signing_input_for(payload)
         signature = self._signer.sign(signing_input.encode("ascii"))
         return Preview(
@@ -107,10 +126,14 @@ class Countersign:
             jti=payload.jti,
             issued_at=payload.iat,
             expires_at=payload.exp,
+            audience=aud,
         )
 
-    def inspect(self, token: str) -> VerifiedCall:
-        """Verify signature and expiry without spending the token. Use it to render the approval card."""
+    def inspect(self, token: str, *, audience: str | None = None) -> VerifiedCall:
+        """Verify signature and expiry without spending the token. Use it to render the approval card.
+
+        Pass `audience` to also refuse a token bound to a different approver.
+        """
         decoded = decode_token(token)
         payload = decoded.payload
         verifier = self._verifiers.get(payload.kid)
@@ -121,32 +144,50 @@ class Countersign:
         if self._now() > payload.exp + self._leeway:
             expired_at = datetime.fromtimestamp(payload.exp, UTC).isoformat()
             raise TokenExpiredError(f"token expired at {expired_at}")
+        if audience is not None:
+            _check_audience(payload.aud, audience)
         return VerifiedCall(
             call=payload.call,
             jti=payload.jti,
             kid=payload.kid,
             issued_at=payload.iat,
             expires_at=payload.exp,
+            audience=payload.aud,
         )
 
-    async def confirm(self, token: str, *, tool: str | None = None) -> VerifiedCall:
+    async def confirm(
+        self, token: str, *, tool: str | None = None, audience: str | None = None
+    ) -> VerifiedCall:
         """The human approved: verify, spend, and return the call for the server to execute.
 
-        Pass `tool` to refuse a token minted for a different tool, before it is spent.
+        Pass `tool` to refuse a token minted for a different tool, and `audience` (the approver)
+        for a token bound at preview; both are checked before the token is spent.
         """
-        return await self._spend(token, tool)
+        return await self._spend(token, tool, audience)
 
-    async def reject(self, token: str, *, tool: str | None = None) -> VerifiedCall:
+    async def reject(
+        self, token: str, *, tool: str | None = None, audience: str | None = None
+    ) -> VerifiedCall:
         """The human rejected: verify and spend, so the token can never be confirmed later."""
-        return await self._spend(token, tool)
+        return await self._spend(token, tool, audience)
 
-    async def _spend(self, token: str, tool: str | None) -> VerifiedCall:
+    async def _spend(self, token: str, tool: str | None, audience: str | None) -> VerifiedCall:
         verified = self.inspect(token)
         if tool is not None and tool != verified.call.name:
             raise ToolMismatchError(f'token covers "{verified.call.name}", not "{tool}"')
+        _check_audience(verified.audience, audience)
         if not await self._store.mark_spent(verified.jti, verified.expires_at + self._leeway):
             raise TokenSpentError(f"token {verified.jti} was already used")
         return verified
+
+
+def _check_audience(bound: str | None, presented: str | None) -> None:
+    """A bound token needs the same approver; an unbound token accepts anyone."""
+    if bound is None or presented == bound:
+        return
+    if presented is None:
+        raise AudienceMismatchError("token is bound to an approver; pass the audience to confirm it")
+    raise AudienceMismatchError("token is bound to a different approver")
 
 
 def _index_verifiers(signer: Signer, extra: Iterable[Verifier]) -> dict[str, Verifier]:

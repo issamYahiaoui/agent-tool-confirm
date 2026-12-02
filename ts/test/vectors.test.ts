@@ -21,9 +21,16 @@ interface Vectors {
     iat: number;
     ttl: number;
     jti: string;
+    audience?: string;
     token: string;
   }[];
-  verify: { name: string; token: string; now: number; expect: { ok?: ToolCall; error?: string } }[];
+  verify: {
+    name: string;
+    token: string;
+    now: number;
+    audience?: string;
+    expect: { ok?: ToolCall; error?: string };
+  }[];
 }
 
 const vectors = JSON.parse(
@@ -41,17 +48,18 @@ describe('cross-language vectors', () => {
     expect(canonicalJson(input)).toBe(output);
   });
 
-  it.each(vectors.sign)('signs $name byte for byte', ({ key, call, iat, ttl, jti, token }) => {
+  it.each(vectors.sign)('signs $name byte for byte', ({ key, call, iat, ttl, jti, audience, token }) => {
     const cs = new Countersign({
       signer: key === 'hmac' ? hmac : ed,
       store: new MemorySpentTokenStore(),
       now: () => iat,
       newTokenId: () => jti,
     });
-    expect(cs.preview(call, { ttlSeconds: ttl }).token).toBe(token);
+    const options = audience === undefined ? { ttlSeconds: ttl } : { ttlSeconds: ttl, audience };
+    expect(cs.preview(call, options).token).toBe(token);
   });
 
-  it.each(vectors.verify)('verifies "$name"', async ({ token, now, expect: expected }) => {
+  it.each(vectors.verify)('verifies "$name"', async ({ token, now, audience, expect: expected }) => {
     const cs = new Countersign({
       signer: hmac,
       verifiers: [
@@ -60,7 +68,7 @@ describe('cross-language vectors', () => {
       store: new MemorySpentTokenStore(),
       now: () => now,
     });
-    const outcome = await cs.confirm(token).then(
+    const outcome = await cs.confirm(token, audience === undefined ? {} : { audience }).then(
       (verified) => ({ ok: verified.call }),
       (error: unknown) => ({ error: error instanceof CountersignError ? error.code : String(error) }),
     );

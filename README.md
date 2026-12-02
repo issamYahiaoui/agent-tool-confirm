@@ -55,6 +55,13 @@ const verified = await countersign.confirm(token, { tool: 'refund_payment' });
 await refunds.run(verified.call.arguments); // never read arguments from the request
 ```
 
+To let only one person approve, bind the token to them at preview and pass the authenticated approver at confirm. Anyone else, or a request with no approver, is refused as `wrong_audience` and the token stays unspent:
+
+```ts
+const { token } = countersign.preview(call, { audience: owner.id });
+const verified = await countersign.confirm(token, { tool: 'refund_payment', audience: session.userId });
+```
+
 Python (3.12+, one runtime dependency):
 
 ```python
@@ -81,6 +88,8 @@ async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(counte
     return await refunds.run(verified.call.arguments)
 ```
 
+Both take an audience resolver that runs after your authentication: `CountersignModule.forRoot({ countersign, audience: (ctx) => ctx.switchToHttp().getRequest().user?.id })` in NestJS, `countersigned(countersign, tool=..., audience=current_user_id)` in FastAPI, where `current_user_id` is any dependency returning the user id or `None`.
+
 | Error code | Meaning | HTTP status in the integrations |
 |---|---|---|
 | `malformed` | not a Countersign token, or the payload does not parse | 400 |
@@ -88,6 +97,7 @@ async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(counte
 | `unknown_key` | key id or algorithm not held by this verifier | 401 |
 | `bad_signature` | the token was altered or signed with another key | 401 |
 | `wrong_tool` | valid token for another tool; left unspent | 403 |
+| `wrong_audience` | token bound to another approver, or no approver given; left unspent | 403 |
 | `spent` | already confirmed or rejected | 409 |
 | `expired` | past `exp` (default TTL 300 s, at most one day) | 410 |
 
@@ -95,27 +105,27 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 
 ## Headline number
 
-<!-- HEADLINE:START -->Signing and then confirming a tool call costs 19.33 µs p50 in Node and 94.17 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes.<!-- HEADLINE:END --> Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
+<!-- HEADLINE:START -->Signing and then confirming a tool call costs 23.69 µs p50 in Node and 76.25 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes.<!-- HEADLINE:END --> Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
 
 ## By the numbers
 
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 588 lines | 471 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 461 lines, 71 tests | 357 lines, 73 tests | `scc`; Vitest and pytest reports |
+| Library source | 655 lines | 568 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 580 lines, 90 tests | 431 lines, 92 tests | `scc`; Vitest and pytest reports |
 | Example app | 1849 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 98.35% | 98.07% | V8 coverage; coverage.py |
-| Test suite wall time | 3.45 s | 3.75 s | whole suite incl. PGlite / SQLite stores |
+| Line coverage | 98.43% | 98.25% | V8 coverage; coverage.py |
+| Test suite wall time | 3.16 s | 2.11 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 19.5 KB packed | 14.9 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 20.9 KB packed | 16.1 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
-| Sign, HMAC (p50 / p95) | 19.49 / 40.53 µs | 56.97 / 87.27 µs | `preview()`, 1000 runs after warm-up |
-| Verify, HMAC (p50 / p95) | 13.4 / 23.6 µs | 14.87 / 23.95 µs | `inspect()`: signature, expiry, schema |
-| Preview + confirm, HMAC (p50 / p95) | 19.33 / 43.65 µs | 94.17 / 139.23 µs | with the in-memory spent store |
-| Sign / verify, Ed25519 (p50) | 47.9 / 133.74 µs | 143.66 / 172.99 µs | node:crypto; `cryptography` |
+| Sign, HMAC (p50 / p95) | 11.13 / 15.84 µs | 53.61 / 90.21 µs | `preview()`, 1000 runs after warm-up |
+| Verify, HMAC (p50 / p95) | 7.62 / 12.42 µs | 13.82 / 14.96 µs | `inspect()`: signature, expiry, schema |
+| Preview + confirm, HMAC (p50 / p95) | 23.69 / 40.2 µs | 76.25 / 119.69 µs | with the in-memory spent store |
+| Sign / verify, Ed25519 (p50) | 41.21 / 139.73 µs | 92.39 / 137.91 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `a9e947a`, 2026-12-02. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `2b19ad0`, 2026-12-02. Size and test rows: commit `2b19ad0`, 2026-12-02. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -130,13 +140,13 @@ sequenceDiagram
   S->>S: preview(): sign canonical JSON of the call (HMAC or Ed25519), exp = now + TTL
   S->>H: approval card: tool, arguments, token
   H->>S: Approve (sends only the token)
-  S->>S: confirm(): verify key id, signature, expiry, tool name
+  S->>S: confirm(): verify key id, signature, expiry, tool name, approver
   S->>DB: markSpent(jti) — atomic insert
   DB-->>S: first use
   S->>S: execute the call stored in the token
 ```
 
-A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
+A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
 
 The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, or Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)). There is no session and no pending-approval table: the token is the pending approval.
 
@@ -148,11 +158,12 @@ What it prevents:
 - **Replay.** The same approval used twice, by a retrying agent or a copied request. The first `confirm` (or `reject`) spends the token id atomically; every later use fails as `spent`, across processes when the store is Postgres.
 - **Stale approval.** A token approved hours later, after the context changed. Tokens expire (default 5 minutes).
 - **Approval reuse across tools.** A token for `refund_payment` sent to the `delete_customer` endpoint. Passing `tool` to `confirm` (the integrations do) refuses it as `wrong_tool` without spending it.
+- **A leaked or forwarded token.** A token copied from a log, a transcript or another user's screen. Bind it to its approver with `audience` at preview; `confirm` from anyone else fails as `wrong_audience` without spending it.
 - **Algorithm confusion and unknown keys.** The algorithm is fixed per key id on the server; a token claiming another algorithm, or an unknown key id, fails before any signature check.
 
 What it does not do:
 
-- **It does not decide who may approve.** Anyone holding the token can confirm it. Authenticate and authorise the approver in your own route, before the guard.
+- **It does not authenticate the approver.** An unbound token can be confirmed by anyone holding it, and a bound one trusts whatever audience your route passes in. Authenticate the approver in your own route, before the guard, and resolve the audience from that.
 - **It does not judge whether the call is a good idea.** It guarantees that what was shown is what runs, nothing more. A human who approves a bad call gets that call.
 - **It does not protect the key.** Anyone with the HMAC secret can mint tokens. Keep it server-side; use Ed25519 if some services should verify without being able to sign.
 - **It does not hide arguments.** The payload is signed, not encrypted. Do not put secrets in tool arguments.
@@ -161,10 +172,11 @@ What it does not do:
 
 ## Design decisions and tradeoffs
 
-- **Own token format, not JWT.** Six fixed fields, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
+- **Own token format, not JWT.** Seven fixed fields and one optional, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
 - **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
+- **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this

@@ -1,6 +1,13 @@
 /** Stable error codes, shared with the Python package and the test vectors. */
 export type ErrorCode =
-  'invalid_call' | 'malformed' | 'unknown_key' | 'bad_signature' | 'expired' | 'spent' | 'wrong_tool';
+  | 'invalid_call'
+  | 'malformed'
+  | 'unknown_key'
+  | 'bad_signature'
+  | 'expired'
+  | 'spent'
+  | 'wrong_tool'
+  | 'wrong_audience';
 
 /** Base class for every error this library raises. Map `code` to a response at the boundary. */
 export abstract class CountersignError extends Error {
@@ -45,4 +52,9 @@ export class TokenSpentError extends CountersignError {
 /** The token is valid but covers a different tool than the endpoint executes. */
 export class ToolMismatchError extends CountersignError {
   readonly code = 'wrong_tool';
+}
+
+/** The token is bound to an approver, and the caller confirming it is someone else (or nobody). */
+export class AudienceMismatchError extends CountersignError {
+  readonly code = 'wrong_audience';
 }
