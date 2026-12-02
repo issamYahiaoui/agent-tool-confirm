@@ -2,16 +2,18 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore, SpentTokenStore, VerifiedCall
-from agent_tool_confirm.fastapi import countersigned
+from agent_tool_confirm.fastapi import HTTP_STATUS_BY_CODE, countersigned
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
 from .adapters import MemoryCustomerRepository, ScriptedAgent
 from .application import ApprovalsService, NothingToProposeError, UnsupportedToolError
 from .config import Settings
+from .ports import ApprovalTelemetry
+from .telemetry import OtelApprovalTelemetry
 
 BACKEND = "fastapi"
 
@@ -33,7 +35,19 @@ async def _sql_store(database_url: str) -> SpentTokenStore:
     return store
 
 
-def create_app(settings: Settings, store: SpentTokenStore | None = None, now: Any = None) -> FastAPI:
+def _refusal_code(detail: Any) -> str | None:
+    if not isinstance(detail, dict):
+        return None
+    code: object = cast(dict[str, object], detail).get("error")
+    return code if isinstance(code, str) and code in HTTP_STATUS_BY_CODE else None
+
+
+def create_app(
+    settings: Settings,
+    store: SpentTokenStore | None = None,
+    now: Any = None,
+    telemetry: ApprovalTelemetry | None = None,
+) -> FastAPI:
     holder: dict[str, SpentTokenStore] = {}
 
     class LazyStore:
@@ -62,11 +76,16 @@ def create_app(settings: Settings, store: SpentTokenStore | None = None, now: An
         ttl_seconds=settings.countersign_ttl_seconds,
         **extra,
     )
-    service = ApprovalsService(countersign, ScriptedAgent(), MemoryCustomerRepository())
+    service = ApprovalsService(
+        countersign, ScriptedAgent(), MemoryCustomerRepository(), telemetry or OtelApprovalTelemetry()
+    )
     app = FastAPI(title="Countersign FastAPI example", lifespan=lifespan)
 
     @app.exception_handler(HTTPException)
-    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        code = _refusal_code(exc.detail)
+        if code and request.url.path.startswith("/approvals/"):
+            service.record_refusal("reject" if request.url.path.endswith("/reject") else "confirm", code)
         body = exc.detail if isinstance(exc.detail, dict) else {"error": "http", "message": str(exc.detail)}
         return JSONResponse(body, status_code=exc.status_code)
 
@@ -103,7 +122,7 @@ def create_app(settings: Settings, store: SpentTokenStore | None = None, now: An
     async def reject(  # pyright: ignore[reportUnusedFunction]
         verified: Annotated[VerifiedCall, Depends(countersigned(countersign, action="reject"))],
     ) -> dict[str, Any]:
-        return {"backend": BACKEND, "rejected": verified.call.model_dump()}
+        return {"backend": BACKEND, "rejected": service.reject(verified).model_dump()}
 
     @app.post("/reset", status_code=204)
     async def reset() -> Response:  # pyright: ignore[reportUnusedFunction]

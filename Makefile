@@ -1,4 +1,4 @@
-.PHONY: install dev build test lint typecheck vectors stats stats-check bench demo e2e
+.PHONY: install dev obs obs-check build test lint typecheck vectors stats stats-check bench demo e2e
 
 install:
 	pnpm install --frozen-lockfile
@@ -8,6 +8,14 @@ install:
 ## Whole example stack: Postgres, NestJS and FastAPI backends, web card on :3000
 dev:
 	docker compose up --build
+
+## Same stack plus Grafana, Prometheus and Tempo (grafana/otel-lgtm); dashboard on :3300
+obs:
+	docker compose --profile obs up --build
+
+## After `make obs` and `make e2e`: every dashboard query returns data for both backends
+obs-check:
+	node scripts/obs-check.ts
 
 build:
 	pnpm -r build

@@ -1,6 +1,6 @@
 # 0005. No telemetry inside the library for v1
 
-Status: accepted · 2026-12-01
+Status: accepted · 2026-12-01 · example backends instrumented in [ADR 0006](0006-example-telemetry.md)
 
 ## Context
 

@@ -28,6 +28,10 @@ open http://localhost:3000
 That starts Postgres, a NestJS backend, a FastAPI backend and the Next.js approve card. Both backends share
 one secret and one spent-token table, so a token minted by one is confirmed, once, by either.
 
+### Observability
+
+`docker compose --profile obs up --build` (or `make obs`) adds [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) and opens Grafana on http://localhost:3300 with the [approvals dashboard](ops/grafana/countersign.json): confirms and refusals by error code for both backends, tool execution time p50 and p95, and the latest `execute_tool` traces. Without the profile the backends export nothing. Arguments are never recorded. Details in [ADR 0006](docs/adr/0006-example-telemetry.md).
+
 ## Use it
 
 TypeScript (Node 22, one runtime dependency):
@@ -100,9 +104,9 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 |---|---|---|---|
 | Library source | 588 lines | 471 lines | `scc` code lines in `ts/src`, `python/src` |
 | Tests | 461 lines, 71 tests | 357 lines, 73 tests | `scc`; Vitest and pytest reports |
-| Example app | 1214 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
+| Example app | 1849 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 98.35% | 98.07% | V8 coverage; coverage.py |
-| Test suite wall time | 4.12 s | 2.81 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.45 s | 3.75 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
 | Package size | 19.5 KB packed | 14.9 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
@@ -111,7 +115,7 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 | Preview + confirm, HMAC (p50 / p95) | 19.33 / 43.65 µs | 94.17 / 139.23 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 47.9 / 133.74 µs | 143.66 / 172.99 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `d6d7239`, 2026-12-01. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `a9e947a`, 2026-12-02. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -161,7 +165,7 @@ What it does not do:
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
 - **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
-- **No telemetry in the library yet.** It has no I/O of its own besides the store; spans belong in your tool executor. ([ADR 0005](docs/adr/0005-observability-scope.md))
+- **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this
 

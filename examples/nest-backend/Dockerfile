@@ -21,4 +21,4 @@ COPY --from=build /repo/examples/nest-backend/dist dist
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD wget -qO- http://127.0.0.1:3001/health || exit 1
-CMD ["node", "dist/main.js"]
+CMD ["node", "--import", "./dist/telemetry.js", "dist/main.js"]
