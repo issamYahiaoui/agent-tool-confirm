@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+### Features
+
+* **core:** bind a token to its approver with an optional audience ([3376776](https://github.com/issamYahiaoui/agent-tool-confirm/commit/33767766f1a98249dca8d5dc1f0d9f07e1fd731f))
+* **integrations:** accept an audience resolver in the NestJS guard and FastAPI dependency ([77c06f5](https://github.com/issamYahiaoui/agent-tool-confirm/commit/77c06f5152fce010fff8c552eee181acea4ed1b9))
+
+### Bug Fixes
+
+* **site:** retry the smoke test while a new workers.dev route comes up ([4e1ab3e](https://github.com/issamYahiaoui/agent-tool-confirm/commit/4e1ab3e4fbc3e5ebee888d9170ecf5e1d30a42f8))
+
 ## [0.1.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.0.0...v0.1.0) (2026-12-02)
 
 ### Features
