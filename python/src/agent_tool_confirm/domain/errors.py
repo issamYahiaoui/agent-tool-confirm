@@ -3,7 +3,14 @@
 from typing import ClassVar, Literal
 
 type ErrorCode = Literal[
-    "invalid_call", "malformed", "unknown_key", "bad_signature", "expired", "spent", "wrong_tool"
+    "invalid_call",
+    "malformed",
+    "unknown_key",
+    "bad_signature",
+    "expired",
+    "spent",
+    "wrong_tool",
+    "wrong_audience",
 ]
 
 
@@ -53,3 +60,9 @@ class ToolMismatchError(CountersignError):
     """The token is valid but covers a different tool than the caller executes."""
 
     code = "wrong_tool"
+
+
+class AudienceMismatchError(CountersignError):
+    """The token is bound to an approver, and the caller confirming it is someone else (or nobody)."""
+
+    code = "wrong_audience"

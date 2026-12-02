@@ -613,6 +613,36 @@
       "ttl": 300,
       "jti": "ed25519-vector-4-aaaaa",
       "token": "ctsg1.eyJhbGciOiJFZERTQSIsImNhbGwiOnsiYXJndW1lbnRzIjp7fSwibmFtZSI6Im5vb3AifSwiZXhwIjoxNzY3MjI1OTAwLCJpYXQiOjE3NjcyMjU2MDAsImp0aSI6ImVkMjU1MTktdmVjdG9yLTQtYWFhYWEiLCJraWQiOiJlZC0xIiwidiI6MX0.NebHXoGw8JIsmPkPs6MZ4hlfVe8t6vL-jiPf4kle_e9TgeaFbNm7aC6lzCJMmBXTcsPnoINs7Cyogej3otZgBw"
+    },
+    {
+      "name": "hmac/simple bound to an audience",
+      "key": "hmac",
+      "call": {
+        "name": "delete_customer",
+        "arguments": {
+          "customerId": "cus_42"
+        }
+      },
+      "iat": 1767225600,
+      "ttl": 300,
+      "jti": "hmac-audience-vector-a",
+      "audience": "user:7f3a",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84"
+    },
+    {
+      "name": "ed25519/simple bound to a unicode audience",
+      "key": "ed25519",
+      "call": {
+        "name": "delete_customer",
+        "arguments": {
+          "customerId": "cus_42"
+        }
+      },
+      "iat": 1767225600,
+      "ttl": 300,
+      "jti": "ed-audience-vector-aaa",
+      "audience": "approver Zoë 👋",
+      "token": "ctsg1.eyJhbGciOiJFZERTQSIsImF1ZCI6ImFwcHJvdmVyIFpvw6sg8J-RiyIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiZWQtYXVkaWVuY2UtdmVjdG9yLWFhYSIsImtpZCI6ImVkLTEiLCJ2IjoxfQ.K3NB1_GZD7OZVsyho_A3859zwnYi4MoYl8vaahVwzaTiIOj77PO1d4M9yRaYSQj7plcXo7RnWa-vRbpxOK6dAw"
     }
   ],
   "verify": [
@@ -699,6 +729,95 @@
       "name": "truncated",
       "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy12ZWN0b3ItMC1hYWFhYWFhYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9",
       "now": 1767225610,
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "audience matches",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225610,
+      "audience": "user:7f3a",
+      "expect": {
+        "ok": {
+          "name": "delete_customer",
+          "arguments": {
+            "customerId": "cus_42"
+          }
+        }
+      }
+    },
+    {
+      "name": "audience mismatch",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225610,
+      "audience": "user:other",
+      "expect": {
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "audience missing",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225610,
+      "expect": {
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "audience differs only in case",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225610,
+      "audience": "USER:7F3A",
+      "expect": {
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "unbound token, audience given",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy12ZWN0b3ItMC1hYWFhYWFhYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9.2tri5WZ8D5Hi6BMjDIkIRspDPl6eZ149NNeB7CrOjJ4",
+      "now": 1767225610,
+      "audience": "user:7f3a",
+      "expect": {
+        "ok": {
+          "name": "delete_customer",
+          "arguments": {
+            "customerId": "cus_42"
+          }
+        }
+      }
+    },
+    {
+      "name": "bound token expired, audience mismatch",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6N2YzYSIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225901,
+      "audience": "user:other",
+      "expect": {
+        "error": "expired"
+      }
+    },
+    {
+      "name": "audience rewritten",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6InVzZXI6YXR0YWNrZXIiLCJjYWxsIjp7ImFyZ3VtZW50cyI6eyJjdXN0b21lcklkIjoiY3VzXzQyIn0sIm5hbWUiOiJkZWxldGVfY3VzdG9tZXIifSwiZXhwIjoxNzY3MjI1OTAwLCJpYXQiOjE3NjcyMjU2MDAsImp0aSI6ImhtYWMtYXVkaWVuY2UtdmVjdG9yLWEiLCJraWQiOiJobWFjLTEiLCJ2IjoxfQ._BqJZlXrYCZli3P4AlZjpA8t3XlXMjn7obUnib1vT84",
+      "now": 1767225610,
+      "audience": "user:attacker",
+      "expect": {
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "signed null audience",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6bnVsbCwiY2FsbCI6eyJhcmd1bWVudHMiOnsiY3VzdG9tZXJJZCI6ImN1c180MiJ9LCJuYW1lIjoiZGVsZXRlX2N1c3RvbWVyIn0sImV4cCI6MTc2NzIyNTkwMCwiaWF0IjoxNzY3MjI1NjAwLCJqdGkiOiJobWFjLWF1ZGllbmNlLXZlY3Rvci1hIiwia2lkIjoiaG1hYy0xIiwidiI6MX0.yed2-D9GZkU_i3UnKoo1Yt-OvTQtgujcdfsUEpiSBCs",
+      "now": 1767225610,
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "signed empty audience",
+      "token": "ctsg1.eyJhbGciOiJIUzI1NiIsImF1ZCI6IiIsImNhbGwiOnsiYXJndW1lbnRzIjp7ImN1c3RvbWVySWQiOiJjdXNfNDIifSwibmFtZSI6ImRlbGV0ZV9jdXN0b21lciJ9LCJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTYwMCwianRpIjoiaG1hYy1hdWRpZW5jZS12ZWN0b3ItYSIsImtpZCI6ImhtYWMtMSIsInYiOjF9.xTWlLRsofI3BIuivoNFAOhRldfPdOA3XN99UJNYsQGY",
+      "now": 1767225610,
+      "audience": "",
       "expect": {
         "error": "malformed"
       }

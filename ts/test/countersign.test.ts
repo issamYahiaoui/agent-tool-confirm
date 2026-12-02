@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AudienceMismatchError,
   BadSignatureError,
   Countersign,
   Ed25519Signer,
@@ -181,6 +182,68 @@ describe('input validation', () => {
     const { countersign } = makeCountersign();
     expect(() => countersign.preview(DELETE_CALL, { ttlSeconds: 0 })).toThrow();
     expect(() => countersign.preview(DELETE_CALL, { ttlSeconds: 86_401 })).toThrow();
+  });
+});
+
+describe('audience binding', () => {
+  const ALICE = 'user:alice';
+
+  it('lets only the bound approver confirm, and reports who it is bound to', async () => {
+    const { countersign } = makeCountersign();
+    const preview = countersign.preview(DELETE_CALL, { audience: ALICE });
+    expect(preview.audience).toBe(ALICE);
+    expect(decodeToken(preview.token).payload.aud).toBe(ALICE);
+    const verified = await countersign.confirm(preview.token, { audience: ALICE });
+    expect(verified).toMatchObject({ call: DELETE_CALL, audience: ALICE });
+  });
+
+  it('refuses a missing or different approver without spending the token', async () => {
+    const { countersign, store } = makeCountersign();
+    const { token } = countersign.preview(DELETE_CALL, { audience: ALICE });
+    await expect(countersign.confirm(token)).rejects.toBeInstanceOf(AudienceMismatchError);
+    await expect(countersign.confirm(token, { audience: 'user:mallory' })).rejects.toMatchObject({
+      code: 'wrong_audience',
+    });
+    await expect(countersign.reject(token, { audience: 'user:mallory' })).rejects.toMatchObject({
+      code: 'wrong_audience',
+    });
+    expect(store.size).toBe(0);
+    await expect(countersign.confirm(token, { audience: ALICE })).resolves.toMatchObject({ audience: ALICE });
+  });
+
+  it('cannot be moved to another approver by editing the payload', async () => {
+    const { countersign } = makeCountersign();
+    const { token } = countersign.preview(DELETE_CALL, { audience: ALICE });
+    const moved = tamper(token, (payload) => {
+      payload['aud'] = 'user:mallory';
+    });
+    await expect(countersign.confirm(moved, { audience: 'user:mallory' })).rejects.toBeInstanceOf(
+      BadSignatureError,
+    );
+  });
+
+  it('leaves unbound tokens confirmable by anyone', async () => {
+    const { countersign } = makeCountersign();
+    const preview = countersign.preview(DELETE_CALL);
+    expect(preview).not.toHaveProperty('audience');
+    expect(decodeToken(preview.token).payload).not.toHaveProperty('aud');
+    const verified = await countersign.confirm(preview.token, { audience: ALICE });
+    expect(verified).not.toHaveProperty('audience');
+  });
+
+  it('checks the approver in inspect only when one is given', () => {
+    const { countersign } = makeCountersign();
+    const { token } = countersign.preview(DELETE_CALL, { audience: ALICE });
+    expect(countersign.inspect(token).audience).toBe(ALICE);
+    expect(countersign.inspect(token, { audience: ALICE }).audience).toBe(ALICE);
+    expect(() => countersign.inspect(token, { audience: 'user:mallory' })).toThrow(AudienceMismatchError);
+  });
+
+  it('bounds the audience', () => {
+    const { countersign } = makeCountersign();
+    expect(() => countersign.preview(DELETE_CALL, { audience: '' })).toThrow();
+    expect(() => countersign.preview(DELETE_CALL, { audience: 'x'.repeat(257) })).toThrow();
+    expect(() => countersign.preview(DELETE_CALL, { audience: 'x'.repeat(256) })).not.toThrow();
   });
 });
 

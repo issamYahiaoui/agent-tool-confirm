@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from agent_tool_confirm import (
+    AudienceMismatchError,
     BadSignatureError,
     Countersign,
     HmacKey,
@@ -194,3 +195,58 @@ async def test_memory_store_purges_expired() -> None:
     assert await store.purge_expired(150) == 1
     assert len(store) == 1
     assert await store.mark_spent("b", 200) is False
+
+
+ALICE = "user:alice"
+
+
+async def test_bound_token_confirms_only_for_its_approver(rig: Rig) -> None:
+    preview = rig.countersign.preview(DELETE_CALL, audience=ALICE)
+    assert preview.audience == ALICE
+    assert decode_token(preview.token).payload.aud == ALICE
+    verified = await rig.countersign.confirm(preview.token, audience=ALICE)
+    assert verified.audience == ALICE
+    assert verified.call.model_dump() == DELETE_CALL
+
+
+async def test_missing_or_other_approver_is_refused_unspent(rig: Rig) -> None:
+    token = rig.countersign.preview(DELETE_CALL, audience=ALICE).token
+    with pytest.raises(AudienceMismatchError):
+        await rig.countersign.confirm(token)
+    with pytest.raises(AudienceMismatchError) as caught:
+        await rig.countersign.confirm(token, audience="user:mallory")
+    assert caught.value.code == "wrong_audience"
+    with pytest.raises(AudienceMismatchError):
+        await rig.countersign.reject(token, audience="user:mallory")
+    assert len(rig.store) == 0
+    assert (await rig.countersign.confirm(token, audience=ALICE)).audience == ALICE
+
+
+async def test_audience_cannot_be_rewritten(rig: Rig) -> None:
+    token = rig.countersign.preview(DELETE_CALL, audience=ALICE).token
+    moved = tamper(token, lambda p: p.update(aud="user:mallory"))
+    with pytest.raises(BadSignatureError):
+        await rig.countersign.confirm(moved, audience="user:mallory")
+
+
+async def test_unbound_token_accepts_any_approver(rig: Rig) -> None:
+    preview = rig.countersign.preview(DELETE_CALL)
+    assert preview.audience is None
+    assert "aud" not in json.loads(base64.urlsafe_b64decode(preview.token.split(".")[1] + "=="))
+    assert (await rig.countersign.confirm(preview.token, audience=ALICE)).audience is None
+
+
+def test_inspect_checks_audience_only_when_given(rig: Rig) -> None:
+    token = rig.countersign.preview(DELETE_CALL, audience=ALICE).token
+    assert rig.countersign.inspect(token).audience == ALICE
+    assert rig.countersign.inspect(token, audience=ALICE).audience == ALICE
+    with pytest.raises(AudienceMismatchError):
+        rig.countersign.inspect(token, audience="user:mallory")
+
+
+def test_audience_is_bounded(rig: Rig) -> None:
+    with pytest.raises(InvalidToolCallError):
+        rig.countersign.preview(DELETE_CALL, audience="")
+    with pytest.raises(InvalidToolCallError):
+        rig.countersign.preview(DELETE_CALL, audience="x" * 257)
+    rig.countersign.preview(DELETE_CALL, audience="x" * 256)

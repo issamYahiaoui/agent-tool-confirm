@@ -4,9 +4,9 @@ import base64
 import binascii
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .canonical_json import canonical_json
 from .errors import MalformedTokenError
@@ -14,9 +14,12 @@ from .tool_call import ToolCall
 
 TOKEN_PREFIX = "ctsg1"  # noqa: S105 - a format tag, not a secret
 MAX_TOKEN_LENGTH = 64 * 1024
+MAX_AUDIENCE_LENGTH = 256
 _BASE64URL = re.compile(r"^[A-Za-z0-9_-]+$")
 
 type Algorithm = Literal["HS256", "EdDSA"]
+type Audience = Annotated[str, Field(min_length=1, max_length=MAX_AUDIENCE_LENGTH)]
+"""An approver id a token can be bound to."""
 
 
 class TokenPayload(BaseModel):
@@ -30,7 +33,21 @@ class TokenPayload(BaseModel):
     jti: str = Field(pattern=r"^[A-Za-z0-9_-]{22}$")
     iat: int = Field(ge=0)
     exp: int = Field(ge=0)
+    aud: Audience | None = None
+    """Who may confirm: for example the approving user's id. Absent on unbound tokens."""
     call: ToolCall
+
+    @field_validator("aud", mode="before")
+    @classmethod
+    def _absent_not_null(cls, value: object) -> object:
+        # An unbound token omits `aud`; an explicit null is malformed, as in TypeScript.
+        if value is None:
+            raise ValueError("aud must be omitted, not null")
+        return value
+
+    def to_json(self) -> dict[str, object]:
+        """The payload as signed: `aud` is left out when the token is unbound."""
+        return self.model_dump(mode="json", exclude={"aud"} if self.aud is None else None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +60,7 @@ class DecodedToken:
 
 
 def signing_input_for(payload: TokenPayload) -> str:
-    body = canonical_json(payload.model_dump(mode="json"))
+    body = canonical_json(payload.to_json())
     return f"{TOKEN_PREFIX}.{b64url_encode(body.encode('utf-8'))}"
 
 

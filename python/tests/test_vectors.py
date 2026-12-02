@@ -35,7 +35,8 @@ def test_sign_byte_for_byte(case: dict[str, Any]) -> None:
         now=lambda: case["iat"],
         new_token_id=lambda: case["jti"],
     )
-    assert countersign.preview(case["call"], ttl_seconds=case["ttl"]).token == case["token"]
+    preview = countersign.preview(case["call"], ttl_seconds=case["ttl"], audience=case.get("audience"))
+    assert preview.token == case["token"]
 
 
 @pytest.mark.parametrize("case", VECTORS["verify"], ids=lambda c: c["name"])
@@ -48,7 +49,8 @@ async def test_verify(case: dict[str, Any]) -> None:
         now=lambda: case["now"],
     )
     try:
-        outcome: dict[str, Any] = {"ok": (await countersign.confirm(case["token"])).call.model_dump()}
+        verified = await countersign.confirm(case["token"], audience=case.get("audience"))
+        outcome: dict[str, Any] = {"ok": verified.call.model_dump()}
     except CountersignError as error:
         outcome = {"error": error.code}
     assert outcome == case["expect"]
