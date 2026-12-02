@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Controller, Get, Inject, Post, type INestApplication } from '@nestjs/common';
+import { Controller, Get, Inject, Post, type ExecutionContext, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,6 +39,68 @@ class ToolsController {
     return { refunded: true };
   }
 }
+
+describe('NestJS guard with an audience resolver', () => {
+  let app: INestApplication;
+  let server: App;
+  const { countersign } = makeCountersign();
+  const audience = (context: ExecutionContext): string | undefined => {
+    const header = context.switchToHttp().getRequest<{ headers: Record<string, unknown> }>().headers[
+      'x-user'
+    ];
+    return typeof header === 'string' ? header : undefined;
+  };
+
+  @Controller('bound')
+  class BoundController {
+    @Post('delete_customer')
+    @Countersigned({ tool: 'delete_customer' })
+    execute(@CountersignedCall() verified: VerifiedCall) {
+      return { deleted: verified.call.arguments['customerId'], by: verified.audience };
+    }
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [CountersignModule.forRoot({ countersign, audience })],
+      controllers: [BoundController],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    server = app.getHttpServer() as App;
+  });
+  afterAll(async () => app.close());
+
+  it('confirms only for the approver the token is bound to', async () => {
+    const { token } = countersign.preview(DELETE_CALL, { audience: 'alice' });
+    const anonymous = await request(server).post('/bound/delete_customer').set('x-countersign-token', token);
+    expect(anonymous.status).toBe(403);
+    expect(anonymous.body).toMatchObject({ error: 'wrong_audience' });
+
+    const mallory = await request(server)
+      .post('/bound/delete_customer')
+      .set('x-countersign-token', token)
+      .set('x-user', 'mallory');
+    expect(mallory.status).toBe(403);
+    expect(mallory.body).toMatchObject({ error: 'wrong_audience' });
+
+    const alice = await request(server)
+      .post('/bound/delete_customer')
+      .set('x-countersign-token', token)
+      .set('x-user', 'alice');
+    expect(alice.status).toBe(201);
+    expect(alice.body).toEqual({ deleted: 'cus_42', by: 'alice' });
+  });
+
+  it('still confirms unbound tokens', async () => {
+    const { token } = countersign.preview(DELETE_CALL);
+    const response = await request(server)
+      .post('/bound/delete_customer')
+      .set('x-countersign-token', token)
+      .set('x-user', 'anyone');
+    expect(response.status).toBe(201);
+  });
+});
 
 describe('NestJS guard', () => {
   let app: INestApplication;
