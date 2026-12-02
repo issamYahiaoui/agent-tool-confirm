@@ -8,4 +8,7 @@ from .telemetry_sdk import start_telemetry
 
 settings = Settings()  # pyright: ignore[reportCallIssue]
 app = create_app(settings)
-print(json.dumps({"level": "info", "msg": f"telemetry {'on' if start_telemetry(app, settings) else 'off'}"}))
+print(
+    json.dumps({"level": "info", "msg": f"telemetry {'on' if start_telemetry(app, settings) else 'off'}"}),
+    flush=True,
+)
