@@ -5,6 +5,10 @@ description = "FastAPI example backend for Countersign."
 requires-python = ">=3.12"
 dependencies = [
   "agent-tool-confirm[fastapi,postgres]",
+  "opentelemetry-api>=1.45.2",
+  "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+  "opentelemetry-instrumentation-fastapi>=0.66b2",
+  "opentelemetry-sdk>=1.45.2",
   "pydantic-settings>=2.16",
   "uvicorn>=0.55",
 ]
