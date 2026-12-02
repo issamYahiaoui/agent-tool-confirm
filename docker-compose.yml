@@ -1,10 +1,14 @@
 # Brings up the example: Postgres, both backends sharing one spent-token table, and the web card.
 #   docker compose up --build      then open http://localhost:3000
+# With telemetry: Grafana, Prometheus and Tempo in one container, dashboard on http://localhost:3300
+#   docker compose --profile obs up --build
+# Without the profile the collector host `lgtm` does not resolve and the backends export nothing.
 # Demo-only secret, shared so a token minted by one backend verifies in the other.
 x-countersign-env: &countersign-env
   COUNTERSIGN_SECRET: ${COUNTERSIGN_SECRET:-ZGVtby1vbmx5LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24}
   COUNTERSIGN_KID: demo-1
   DATABASE_URL: postgres://countersign:countersign@postgres:5432/countersign
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
 
 services:
   postgres:
@@ -23,13 +27,16 @@ services:
     environment:
       <<: *countersign-env
       PORT: 3001
+      OTEL_SERVICE_NAME: countersign-nest-backend
     ports: ['3001:3001']
     depends_on: { postgres: { condition: service_healthy } }
 
   # Starts after the NestJS backend, which applies the Drizzle migration for the shared table.
   fastapi-backend:
     build: { context: ., dockerfile: examples/fastapi-backend/Dockerfile }
-    environment: *countersign-env
+    environment:
+      <<: *countersign-env
+      OTEL_SERVICE_NAME: countersign-fastapi-backend
     ports: ['3002:3002']
     depends_on: { nest-backend: { condition: service_healthy } }
 
@@ -42,3 +49,18 @@ services:
     depends_on:
       nest-backend: { condition: service_healthy }
       fastapi-backend: { condition: service_healthy }
+
+  # OpenTelemetry collector, Prometheus, Tempo, Loki and Grafana. Only with `--profile obs`.
+  lgtm:
+    image: grafana/otel-lgtm:0.40.0
+    profiles: [obs]
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/countersign/countersign.json
+    ports: ['3300:3000', '9090:9090', '3200:3200']
+    volumes:
+      - ./ops/grafana/countersign.json:/otel-lgtm/grafana/conf/provisioning/dashboards/countersign/countersign.json:ro
+      - ./ops/grafana/provisioning.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/countersign.yaml:ro
+    healthcheck:
+      test: ['CMD', '/otel-lgtm/docker/healthcheck.sh']
+      interval: 5s
+      retries: 40
