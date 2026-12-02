@@ -117,5 +117,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @countersign-example/web exec playwright install --with-deps chromium
       - run: pnpm --filter @countersign-example/web e2e
+      - name: Telemetry is off without the obs profile
+        run: |
+          test "$(docker compose logs nest-backend fastapi-backend | grep -c '"telemetry off"')" -eq 2
       - if: failure()
         run: docker compose logs
+
+  observability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: docker compose --profile obs build
+      - run: docker compose --profile obs up -d --wait
+      - name: Both backends export telemetry
+        run: |
+          test "$(docker compose logs nest-backend fastapi-backend | grep -c '"telemetry on"')" -eq 2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @countersign-example/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @countersign-example/web e2e
+      - name: Dashboard queries return confirms and refusals for both backends
+        run: make obs-check
+      - if: failure()
+        run: docker compose --profile obs logs
