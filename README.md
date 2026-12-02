@@ -55,6 +55,13 @@ const verified = await countersign.confirm(token, { tool: 'refund_payment' });
 await refunds.run(verified.call.arguments); // never read arguments from the request
 ```
 
+To let only one person approve, bind the token to them at preview and pass the authenticated approver at confirm. Anyone else, or a request with no approver, is refused as `wrong_audience` and the token stays unspent:
+
+```ts
+const { token } = countersign.preview(call, { audience: owner.id });
+const verified = await countersign.confirm(token, { tool: 'refund_payment', audience: session.userId });
+```
+
 Python (3.12+, one runtime dependency):
 
 ```python
@@ -81,6 +88,8 @@ async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(counte
     return await refunds.run(verified.call.arguments)
 ```
 
+Both take an audience resolver that runs after your authentication: `CountersignModule.forRoot({ countersign, audience: (ctx) => ctx.switchToHttp().getRequest().user?.id })` in NestJS, `countersigned(countersign, tool=..., audience=current_user_id)` in FastAPI, where `current_user_id` is any dependency returning the user id or `None`.
+
 | Error code | Meaning | HTTP status in the integrations |
 |---|---|---|
 | `malformed` | not a Countersign token, or the payload does not parse | 400 |
@@ -88,6 +97,7 @@ async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(counte
 | `unknown_key` | key id or algorithm not held by this verifier | 401 |
 | `bad_signature` | the token was altered or signed with another key | 401 |
 | `wrong_tool` | valid token for another tool; left unspent | 403 |
+| `wrong_audience` | token bound to another approver, or no approver given; left unspent | 403 |
 | `spent` | already confirmed or rejected | 409 |
 | `expired` | past `exp` (default TTL 300 s, at most one day) | 410 |
 
@@ -130,13 +140,13 @@ sequenceDiagram
   S->>S: preview(): sign canonical JSON of the call (HMAC or Ed25519), exp = now + TTL
   S->>H: approval card: tool, arguments, token
   H->>S: Approve (sends only the token)
-  S->>S: confirm(): verify key id, signature, expiry, tool name
+  S->>S: confirm(): verify key id, signature, expiry, tool name, approver
   S->>DB: markSpent(jti) — atomic insert
   DB-->>S: first use
   S->>S: execute the call stored in the token
 ```
 
-A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
+A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
 
 The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, or Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)). There is no session and no pending-approval table: the token is the pending approval.
 
@@ -148,11 +158,12 @@ What it prevents:
 - **Replay.** The same approval used twice, by a retrying agent or a copied request. The first `confirm` (or `reject`) spends the token id atomically; every later use fails as `spent`, across processes when the store is Postgres.
 - **Stale approval.** A token approved hours later, after the context changed. Tokens expire (default 5 minutes).
 - **Approval reuse across tools.** A token for `refund_payment` sent to the `delete_customer` endpoint. Passing `tool` to `confirm` (the integrations do) refuses it as `wrong_tool` without spending it.
+- **A leaked or forwarded token.** A token copied from a log, a transcript or another user's screen. Bind it to its approver with `audience` at preview; `confirm` from anyone else fails as `wrong_audience` without spending it.
 - **Algorithm confusion and unknown keys.** The algorithm is fixed per key id on the server; a token claiming another algorithm, or an unknown key id, fails before any signature check.
 
 What it does not do:
 
-- **It does not decide who may approve.** Anyone holding the token can confirm it. Authenticate and authorise the approver in your own route, before the guard.
+- **It does not authenticate the approver.** An unbound token can be confirmed by anyone holding it, and a bound one trusts whatever audience your route passes in. Authenticate the approver in your own route, before the guard, and resolve the audience from that.
 - **It does not judge whether the call is a good idea.** It guarantees that what was shown is what runs, nothing more. A human who approves a bad call gets that call.
 - **It does not protect the key.** Anyone with the HMAC secret can mint tokens. Keep it server-side; use Ed25519 if some services should verify without being able to sign.
 - **It does not hide arguments.** The payload is signed, not encrypted. Do not put secrets in tool arguments.
@@ -161,10 +172,11 @@ What it does not do:
 
 ## Design decisions and tradeoffs
 
-- **Own token format, not JWT.** Six fixed fields, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
+- **Own token format, not JWT.** Seven fixed fields and one optional, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
 - **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
+- **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this
