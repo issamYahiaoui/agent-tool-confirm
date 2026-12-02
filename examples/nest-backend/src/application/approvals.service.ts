@@ -3,7 +3,7 @@ import { Countersign, type Preview, type ToolCall, type VerifiedCall } from 'age
 import type { Customer } from '../domain/customer.ts';
 import { TOOL_ARGUMENTS, isToolName } from '../domain/tools.ts';
 import { NothingToProposeError, UnsupportedToolError } from './errors.ts';
-import { AgentPort, CustomerRepository } from './ports.ts';
+import { AgentPort, ApprovalTelemetry, CustomerRepository, type Decision } from './ports.ts';
 
 export interface ExecutionResult {
   readonly executed: ToolCall;
@@ -17,6 +17,7 @@ export class ApprovalsService {
     @Inject(Countersign) private readonly countersign: Countersign,
     @Inject(AgentPort) private readonly agent: AgentPort,
     @Inject(CustomerRepository) private readonly customers: CustomerRepository,
+    @Inject(ApprovalTelemetry) private readonly telemetry: ApprovalTelemetry,
   ) {}
 
   async propose(): Promise<Preview> {
@@ -26,9 +27,22 @@ export class ApprovalsService {
     return this.countersign.preview(call);
   }
 
+  /** The token was confirmed: count the decision, then execute the signed call inside its span. */
   async execute({ call }: VerifiedCall): Promise<ExecutionResult> {
-    const outcome = await this.#run(call);
+    this.telemetry.recordDecision({ action: 'confirm', outcome: 'accepted', tool: call.name });
+    const outcome = await this.telemetry.executeTool(call.name, () => this.#run(call));
     return { executed: call, outcome };
+  }
+
+  /** The token was spent by a rejection; nothing executes. */
+  reject({ call }: VerifiedCall): ToolCall {
+    this.telemetry.recordDecision({ action: 'reject', outcome: 'accepted', tool: call.name });
+    return call;
+  }
+
+  /** Countersign refused the token (expired, spent, tampered...): count it by error code. */
+  recordRefusal(action: Decision['action'], code: string): void {
+    this.telemetry.recordDecision({ action, outcome: code });
   }
 
   listCustomers(): Promise<readonly Customer[]> {

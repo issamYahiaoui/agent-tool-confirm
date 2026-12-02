@@ -3,6 +3,7 @@ import type { VerifiedCall } from 'agent-tool-confirm';
 import { Countersigned, CountersignedCall } from 'agent-tool-confirm/nestjs';
 import { ApprovalsService } from '../application/approvals.service.ts';
 import { ApplicationErrorFilter } from './error.filter.ts';
+import { RefusalFilter } from './refusal.filter.ts';
 
 const BACKEND = 'nestjs';
 
@@ -32,6 +33,7 @@ export class ApprovalsController {
   @Post('approvals/confirm')
   @HttpCode(200)
   @Countersigned()
+  @UseFilters(RefusalFilter)
   async confirm(@CountersignedCall() verified: VerifiedCall) {
     return { backend: BACKEND, ...(await this.approvals.execute(verified)) };
   }
@@ -40,8 +42,9 @@ export class ApprovalsController {
   @Post('approvals/reject')
   @HttpCode(200)
   @Countersigned({ action: 'reject' })
+  @UseFilters(RefusalFilter)
   reject(@CountersignedCall() verified: VerifiedCall) {
-    return { backend: BACKEND, rejected: verified.call };
+    return { backend: BACKEND, rejected: this.approvals.reject(verified) };
   }
 
   @Post('reset')
