@@ -104,9 +104,9 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 |---|---|---|---|
 | Library source | 588 lines | 471 lines | `scc` code lines in `ts/src`, `python/src` |
 | Tests | 461 lines, 71 tests | 357 lines, 73 tests | `scc`; Vitest and pytest reports |
-| Example app | 1214 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
+| Example app | 1849 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 98.35% | 98.07% | V8 coverage; coverage.py |
-| Test suite wall time | 4.12 s | 2.81 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.45 s | 3.75 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
 | Package size | 19.5 KB packed | 14.9 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
@@ -115,7 +115,7 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 | Preview + confirm, HMAC (p50 / p95) | 19.33 / 43.65 µs | 94.17 / 139.23 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 47.9 / 133.74 µs | 143.66 / 172.99 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `d6d7239`, 2026-12-01. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.13, commit `40793b5`, 2026-12-01. Size and test rows: commit `a9e947a`, 2026-12-02. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
