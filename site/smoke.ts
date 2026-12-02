@@ -12,18 +12,37 @@ const checks: [string, (response: Response, body: string) => boolean][] = [
   ['/media/walkthrough.mp4', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('video/mp4')],
 ];
 
-let failed = 0;
-for (const [path, ok] of checks) {
-  const target = new URL(path, url).toString();
-  try {
-    const response = await fetch(target, { redirect: 'follow' });
-    const body = path.endsWith('.gif') || path.endsWith('.mp4') ? '' : await response.text();
-    const passed = ok(response, body);
-    console.log(`${passed ? 'ok  ' : 'FAIL'} ${response.status} ${target}`);
-    if (!passed) failed += 1;
-  } catch (error) {
-    console.log(`FAIL ${target}: ${String(error)}`);
-    failed += 1;
+// A Worker's first deploy can take a few minutes before its workers.dev route answers, so each
+// round re-runs every check and only the last round decides. Override with SMOKE_ATTEMPTS.
+const attempts = Number(process.env['SMOKE_ATTEMPTS'] ?? 12);
+const pauseMs = 15_000;
+
+async function runChecks(): Promise<number> {
+  let failed = 0;
+  for (const [path, ok] of checks) {
+    const target = new URL(path, url).toString();
+    try {
+      const response = await fetch(target, { redirect: 'follow' });
+      const body = path.endsWith('.gif') || path.endsWith('.mp4') ? '' : await response.text();
+      const passed = ok(response, body);
+      console.log(`${passed ? 'ok  ' : 'FAIL'} ${response.status} ${target}`);
+      if (!passed) failed += 1;
+    } catch (error) {
+      console.log(`FAIL ${target}: ${String(error)}`);
+      failed += 1;
+    }
+  }
+  return failed;
+}
+
+for (let attempt = 1; attempt <= attempts; attempt += 1) {
+  const failed = await runChecks();
+  if (failed === 0) process.exit(0);
+  if (attempt < attempts) {
+    console.log(
+      `${failed} check(s) failed, attempt ${attempt} of ${attempts}; retrying in ${pauseMs / 1000} s`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
   }
 }
-process.exit(failed === 0 ? 0 : 1);
+process.exit(1);
