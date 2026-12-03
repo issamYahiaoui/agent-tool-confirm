@@ -7,11 +7,13 @@ from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore
 from agent_tool_confirm.sql import SqlSpentTokenStore  # extra: postgres
 from agent_tool_confirm.ed25519 import Ed25519Signer  # extra: ed25519
 from agent_tool_confirm.fastapi import countersigned  # extra: fastapi
+from agent_tool_confirm.mcp import countersigned_tool_options, install_countersign  # extra: mcp
 ```
 
 - `preview(call, audience=...)` signs `{"name", "arguments"}` into a short-lived token, optionally bound to one approver.
 - `inspect(token)` verifies without spending, for rendering the approval card.
 - `await confirm(token, tool=..., audience=...)` verifies, spends and returns the signed call; `await reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
 - `countersigned(countersign, tool=..., audience=current_user_id)` takes a FastAPI dependency that resolves the approver.
+- `install_countersign(mcp, countersign, audience=...)` adds a preview gate and a `confirm` tool to a FastMCP server; `@mcp.tool(**countersigned_tool_options(...))` marks a destructive tool, so a call returns a preview token and only `confirm` executes the signed call, once.
 
 See the [repository README](../README.md) for the threat model, the HTTP integrations and the numbers.
