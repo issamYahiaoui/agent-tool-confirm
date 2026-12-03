@@ -1,8 +1,10 @@
-// Builds site/public: the README as a page, the demo, the walkthrough video and the numbers.
+// Builds site/public: the README as a page, the demo, the walkthrough video, the numbers and the
+// in-browser playground at /playground/.
 //   node site/build.ts [version]
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { marked } from 'marked';
+import { bundlePlayground } from './playground/bundle.ts';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = join(ROOT, 'site/public');
@@ -77,4 +79,13 @@ writeFileSync(
   '<!doctype html><title>Not found</title><p>Not found. <a href="/">Countersign</a></p>\n',
 );
 writeFileSync(join(OUT, 'version.txt'), `${version}\n`);
+await bundlePlayground(join(OUT, 'playground'), version);
+// The playground makes no network requests; the policy keeps it that way.
+writeFileSync(
+  join(OUT, '_headers'),
+  `/playground/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+`,
+);
 console.log(`built site/public for v${version}`);
