@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.5.1...v0.6.0) (2026-12-03)
+
+### Features
+
+* **example:** shared header with the icon theme switch and an arguments data table ([65186cd](https://github.com/issamYahiaoui/agent-tool-confirm/commit/65186cd9cdd52c3d8acaf0fc084645098870abd4))
+* **playground:** show the payload as a JSON tree, the card in a block, an icon to clear the log ([42b3085](https://github.com/issamYahiaoui/agent-tool-confirm/commit/42b3085a2a9fe49da3d95d975cd6000e57a8bd73))
+* **site:** icon theme switch, shared code and table blocks, measured spacing ([f766ea7](https://github.com/issamYahiaoui/agent-tool-confirm/commit/f766ea701f3325cc6e76712aa0e46889a0a8be1b))
+
 ## [0.5.1](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.5.0...v0.5.1) (2026-12-03)
 
 ## [0.5.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.4.0...v0.5.0) (2026-12-03)

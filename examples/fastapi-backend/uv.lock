@@ -4,7 +4,7 @@ requires-python = ">=3.12"
 
 [[package]]
 name = "agent-tool-confirm"
-version = "0.5.1"
+version = "0.6.0"
 source = { editable = "../../python" }
 dependencies = [
     { name = "pydantic" },
