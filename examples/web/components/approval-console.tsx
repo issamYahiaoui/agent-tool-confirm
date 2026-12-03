@@ -3,9 +3,9 @@
 import { useEffect, useState, useTransition } from 'react';
 import { confirmAction, customersAction, proposeAction, rejectAction, resetAction } from '@/app/actions';
 import { ApprovalCard, type Decision } from '@/components/approval-card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { State } from '@/components/ui/state';
 import type { ApiError, Backend, Customer, Preview } from '@/lib/api';
 
 interface LogEntry {
@@ -89,14 +89,22 @@ export function ApprovalConsole({
     });
 
   return (
-    <div className="grid gap-6 md:grid-cols-[1fr_20rem]" data-ready={hydrated}>
+    <div
+      className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+      data-ready={hydrated}
+    >
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          <Button onClick={ask} disabled={busy} data-testid="ask-agent">
+          <Button
+            variant={preview && decision === 'pending' ? 'outline' : 'default'}
+            onClick={ask}
+            disabled={busy}
+            data-testid="ask-agent"
+          >
             Ask the agent for its next action
           </Button>
           {preview && decision !== 'pending' && (
-            <Button variant="ghost" onClick={replay} disabled={busy} data-testid="replay">
+            <Button variant="outline" onClick={replay} disabled={busy} data-testid="replay">
               Send the same token again
             </Button>
           )}
@@ -113,19 +121,21 @@ export function ApprovalConsole({
             onReject={() => decide(false)}
           />
         ) : (
-          <Card className="border-dashed p-8 text-center text-sm text-zinc-500">
+          <Card className="border-dashed p-8 text-center text-sm text-fg-2">
             No pending tool call. Ask the agent for one.
           </Card>
         )}
-        <ol className="space-y-1.5 font-mono text-xs" data-testid="log">
+        <ol className="space-y-2 font-mono text-[13px]" data-testid="log">
           {log.map((entry) => (
-            <li key={entry.id} className={entry.ok ? 'text-emerald-700' : 'text-red-700'}>
-              {entry.ok ? '✓' : '✗'} {entry.text}
+            <li key={entry.id}>
+              <State kind={entry.ok ? 'ok' : 'fail'} className="text-[13px] font-normal">
+                {entry.text}
+              </State>
             </li>
           ))}
         </ol>
       </div>
-      <Card>
+      <Card className="self-start">
         <CardHeader>
           <CardTitle>Customers</CardTitle>
         </CardHeader>
@@ -134,14 +144,16 @@ export function ApprovalConsole({
             {customers.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2">
                 <span>
-                  {c.name} <span className="font-mono text-xs text-zinc-400">{c.id}</span>
+                  {c.name} <span className="font-mono text-xs text-fg-3">{c.id}</span>
                 </span>
                 {c.refundedCents > 0 && (
-                  <Badge variant="success">−{(c.refundedCents / 100).toFixed(2)} €</Badge>
+                  <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-mono text-xs text-fg-2">
+                    −{(c.refundedCents / 100).toFixed(2)} €
+                  </span>
                 )}
               </li>
             ))}
-            {customers.length === 0 && <li className="text-zinc-500">No customers left.</li>}
+            {customers.length === 0 && <li className="text-fg-2">No customers left.</li>}
           </ul>
         </CardContent>
       </Card>

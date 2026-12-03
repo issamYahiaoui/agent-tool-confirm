@@ -1,11 +1,73 @@
 @import 'tailwindcss';
+@import '@fontsource/outfit/latin-500.css';
+@import '@fontsource/outfit/latin-600.css';
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-sans/latin-500.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+/* The same tokens as the site and the playground: black, white and neutral greys, dark by default. */
+@import '../../../site/style/tokens.css' layer(base);
 
-@theme {
-  --color-accent: #7c3aed;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+/* Only the tokens exist as colours, so a class like bg-red-50 produces nothing. */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-fg: var(--fg);
+  --color-fg-strong: var(--fg-strong);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-on-fg: var(--on-fg);
+  --font-sans: var(--font-text);
+  --font-mono: var(--font-code);
+  --font-heading: var(--font-display);
 }
 
-body {
-  @apply bg-zinc-50 text-zinc-900 antialiased;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 400 16px/1.55 var(--font-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+}
+
+/* State: filled disc for done, diamond for refused, half disc for waiting, ring for neutral. */
+@layer components {
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+  }
+  .state::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  .state.ok::before {
+    background: currentColor;
+  }
+  .state.warn::before {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+  .state.fail::before {
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
 }
