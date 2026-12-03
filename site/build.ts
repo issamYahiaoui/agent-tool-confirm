@@ -1,9 +1,9 @@
 // Builds site/public: the README as a page, the demo, the walkthrough video, the numbers and the
-// in-browser playground at /playground/. Every page shares tokens.css, mono.css and theme.js.
+// in-browser playground at /playground/. Every page shares ink.css, its fonts,
+// countersign.css and theme.js.
 //   node site/build.ts [version]
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { build } from 'esbuild';
 import { marked } from 'marked';
 import { bundlePlayground } from './playground/bundle.ts';
@@ -20,23 +20,11 @@ mkdirSync(join(OUT, 'media'), { recursive: true });
 const media = ['assets/demo.gif', 'assets/demo.png', 'docs/walkthrough.mp4'];
 for (const file of media) copyFileSync(join(ROOT, file), join(OUT, 'media', file.split('/').pop() ?? file));
 copyFileSync(join(SITE, 'favicon.svg'), join(OUT, 'favicon.svg'));
-for (const sheet of ['tokens.css', 'mono.css', 'page.css']) {
+// ink.css and its fonts (SIL Open Font License) are copied as they are; never edit them.
+for (const sheet of ['ink.css', 'countersign.css', 'page.css']) {
   copyFileSync(join(SITE, 'style', sheet), join(OUT, sheet));
 }
-
-// Self-hosted fonts (SIL Open Font License), taken from their Fontsource packages.
-const FONTS: Record<string, string[]> = {
-  '@fontsource/outfit': ['outfit-latin-500-normal.woff2', 'outfit-latin-600-normal.woff2'],
-  '@fontsource/dm-sans': ['dm-sans-latin-400-normal.woff2', 'dm-sans-latin-500-normal.woff2'],
-  '@fontsource/jetbrains-mono': ['jetbrains-mono-latin-400-normal.woff2'],
-};
-const require = createRequire(join(SITE, 'package.json'));
-mkdirSync(join(OUT, 'fonts'), { recursive: true });
-for (const [name, files] of Object.entries(FONTS)) {
-  const dir = dirname(require.resolve(`${name}/package.json`));
-  for (const file of files) copyFileSync(join(dir, 'files', file), join(OUT, 'fonts', file));
-  copyFileSync(join(dir, 'LICENSE'), join(OUT, 'fonts', `${name.split('/')[1] ?? name}.LICENSE.txt`));
-}
+cpSync(join(SITE, 'style', 'fonts'), join(OUT, 'fonts'), { recursive: true });
 await build({
   entryPoints: [join(SITE, 'theme.ts')],
   outfile: join(OUT, 'theme.js'),
@@ -83,7 +71,7 @@ ${head({
   title: 'Countersign · agent-tool-confirm',
   description:
     'Human approval for destructive agent tool calls: the model cannot change the arguments between preview and execution.',
-  sheets: ['/tokens.css', '/mono.css', '/page.css'],
+  sheets: ['/ink.css', '/countersign.css', '/page.css'],
 })}
 </head>
 <body>
@@ -101,7 +89,7 @@ writeFileSync(
   `<!doctype html>
 <html lang="en">
 <head>
-${head({ title: 'Not found · Countersign', description: 'This page does not exist.', sheets: ['/tokens.css', '/mono.css', '/page.css'] })}
+${head({ title: 'Not found · Countersign', description: 'This page does not exist.', sheets: ['/ink.css', '/countersign.css', '/page.css'] })}
 </head>
 <body>
 ${header('none')}

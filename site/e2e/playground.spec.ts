@@ -114,7 +114,7 @@ test('dark by default whatever the system prefers; the light choice is remembere
   await page.emulateMedia({ colorScheme: 'light' });
   await open(page, baseURL);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await background()).toBe('rgb(11, 11, 11)');
+  expect(await background()).toBe('rgb(10, 10, 10)');
 
   await page.getByRole('button', { name: 'Switch to the light theme' }).click();
   await expect.poll(background).toBe('rgb(255, 255, 255)');
@@ -123,7 +123,7 @@ test('dark by default whatever the system prefers; the light choice is remembere
   expect(await background()).toBe('rgb(255, 255, 255)');
 
   await page.getByRole('button', { name: 'Switch to the dark theme' }).click();
-  await expect.poll(background).toBe('rgb(11, 11, 11)');
+  await expect.poll(background).toBe('rgb(10, 10, 10)');
 });
 
 test('the header links home, to GitHub and to all projects', async ({ page, baseURL }) => {

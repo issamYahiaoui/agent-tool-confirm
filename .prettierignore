@@ -11,3 +11,5 @@ site/public/
 *.md
 examples/web/next-env.d.ts
 bench/results/
+site/style/ink.css
+site/style/fonts/

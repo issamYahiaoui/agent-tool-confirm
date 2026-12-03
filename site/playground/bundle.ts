@@ -45,7 +45,7 @@ export async function bundlePlayground(outDir: string, version: string): Promise
         title: 'Countersign playground',
         description:
           'Sign a destructive agent tool call, approve it once, and watch tampering, replay and expiry get refused. Runs in your browser.',
-        sheets: ['/tokens.css', '/mono.css'],
+        sheets: ['/ink.css', '/countersign.css'],
       }),
     )
     .replace('{{header}}', header('playground'))

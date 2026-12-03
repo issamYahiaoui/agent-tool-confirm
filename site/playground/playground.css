@@ -1,4 +1,4 @@
-/* Playground layout on top of tokens.css and mono.css. No colours here: tokens only. */
+/* Playground layout on top of ink.css and countersign.css. No colours here: tokens only. */
 .intro {
   padding-block: 40px 0;
 }
@@ -11,14 +11,14 @@
 .lede {
   margin: 0;
   max-width: 62ch;
-  color: var(--fg-2);
+  color: var(--ink-secondary);
   font-size: 18px;
 }
 #notice {
   margin: 24px 0;
 }
 #notice code {
-  color: var(--fg);
+  color: var(--ink);
 }
 
 .grid {
@@ -29,7 +29,7 @@
 .wide {
   grid-column: 1 / -1;
 }
-.panel h2 {
+.card h2 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -44,9 +44,9 @@
   flex: none;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  font: 500 14px/1 var(--font-text);
+  font: 500 14px/1 var(--font-sans);
 }
 
 label {
@@ -56,12 +56,12 @@ label {
   font-weight: 500;
 }
 .input.mono {
-  font: 400 14px/1.5 var(--font-code);
+  font: 400 14px/1.5 var(--font-mono);
 }
 #token {
   word-break: break-all;
 }
-.row {
+.pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -81,7 +81,7 @@ label {
 }
 .hint,
 #token-meta {
-  color: var(--fg-3);
+  color: var(--ink-meta);
   font-size: 14px;
 }
 details {
@@ -90,7 +90,7 @@ details {
 summary {
   padding-block: 12px;
   cursor: pointer;
-  color: var(--fg-2);
+  color: var(--ink-secondary);
   font-size: 14px;
 }
 #payload {
@@ -104,13 +104,13 @@ summary {
 /* The approval card: what the token covers, as the human sees it. */
 .approval {
   padding: 16px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--line);
   border-radius: var(--radius-tile);
-  background: var(--bg);
+  background: var(--page);
 }
 .approval p {
   margin: 0;
-  color: var(--fg-2);
+  color: var(--ink-secondary);
 }
 .approval dl {
   display: grid;
@@ -119,12 +119,12 @@ summary {
   margin: 0;
 }
 .approval dt {
-  color: var(--fg-3);
+  color: var(--ink-meta);
 }
 .approval dd {
   margin: 0;
   overflow-wrap: anywhere;
-  font: 400 14px/1.5 var(--font-code);
+  font: 400 14px/1.5 var(--font-mono);
 }
 
 /* The log: a filled disc for accepted, a diamond and a dashed border for refused. */
@@ -146,29 +146,29 @@ summary {
 }
 .log li {
   padding: 12px 16px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--line);
   border-radius: var(--radius-tile);
-  background: var(--bg);
+  background: var(--page);
   overflow-wrap: anywhere;
 }
 .log li.ok {
-  border-color: var(--rule-strong);
+  border-color: var(--line-strong);
 }
 .log li.refused {
-  border: 1px dashed var(--fg);
+  border: 1px dashed var(--ink);
 }
 .log strong {
   display: flex;
 }
 .log p {
   margin: 4px 0 0;
-  color: var(--fg-2);
+  color: var(--ink-secondary);
   font-size: 14px;
 }
 
 @media (max-width: 820px) {
   .grid,
-  .row {
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
 }
