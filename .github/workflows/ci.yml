@@ -105,6 +105,20 @@ jobs:
       - name: README "By the numbers" is up to date
         run: git checkout -- bench/results && make stats-check
 
+  playground:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Build the site with the playground
+        run: node site/build.ts
+      - run: pnpm --filter @countersign/site exec playwright install --with-deps chromium
+      - name: Drive the playground (desktop and phone)
+        run: pnpm --filter @countersign/site e2e
+
   docker-e2e:
     runs-on: ubuntu-latest
     steps:
