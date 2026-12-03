@@ -19,13 +19,43 @@
   font: 400 14px/1.6 var(--font-sans);
 }
 
+/* A small control is an icon button: 44px, no text, named by its aria-label. */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-nav);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.icon:hover {
+  background: var(--fill-2);
+}
+.icon::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--face) center / contain no-repeat;
+  mask: var(--face) center / contain no-repeat;
+}
+.icon.clear {
+  --face: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E");
+}
+
+/* On a phone the brand and the two kept links share one row with the theme icon. */
 @media (max-width: 480px) {
   .brand {
     font-size: 18px;
   }
-  .top nav a,
-  .theme {
-    padding: 0 9px;
+  .top nav a {
+    padding: 0 8px;
     font-size: 14px;
     white-space: nowrap;
   }

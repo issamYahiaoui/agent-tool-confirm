@@ -20,3 +20,15 @@
   --color-on-fg: var(--on-ink);
   --font-heading: var(--font-display);
 }
+
+/* On a phone the brand and the two kept links share one row with the theme icon. */
+@media (max-width: 480px) {
+  .brand {
+    font-size: 18px;
+  }
+  .top nav a {
+    padding: 0 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}

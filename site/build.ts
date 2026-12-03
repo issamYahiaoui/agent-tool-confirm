@@ -1,13 +1,13 @@
 // Builds site/public: the README as a page, the demo, the walkthrough video, the numbers and the
-// in-browser playground at /playground/. Every page shares ink.css, its fonts,
+// in-browser playground at /playground/. Every page shares ink.css, ink.js, the fonts,
 // countersign.css and theme.js.
 //   node site/build.ts [version]
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
-import { marked } from 'marked';
 import { bundlePlayground } from './playground/bundle.ts';
 import { header, head } from './layout.ts';
+import { readmeForSite, renderMarkdown } from './readme.ts';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SITE = join(ROOT, 'site');
@@ -20,8 +20,8 @@ mkdirSync(join(OUT, 'media'), { recursive: true });
 const media = ['assets/demo.gif', 'assets/demo.png', 'docs/walkthrough.mp4'];
 for (const file of media) copyFileSync(join(ROOT, file), join(OUT, 'media', file.split('/').pop() ?? file));
 copyFileSync(join(SITE, 'favicon.svg'), join(OUT, 'favicon.svg'));
-// ink.css and its fonts (SIL Open Font License) are copied as they are; never edit them.
-for (const sheet of ['ink.css', 'countersign.css', 'page.css']) {
+// ink.css, ink.js and the fonts (SIL Open Font License) are copied as they are; never edit them.
+for (const sheet of ['ink.css', 'ink.js', 'countersign.css', 'page.css']) {
   copyFileSync(join(SITE, 'style', sheet), join(OUT, sheet));
 }
 cpSync(join(SITE, 'style', 'fonts'), join(OUT, 'fonts'), { recursive: true });
@@ -35,34 +35,24 @@ await build({
   logLevel: 'warning',
 });
 
-let readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
-readme = readme
-  .replace(/<!-- SERIES:START -->[\s\S]*<!-- SERIES:END -->/, '')
-  // The site has its own header; the banner and the badges are for GitHub.
-  .replace(/<p align="center">\s*<img src="assets\/banner-light[\s\S]*?<\/p>\n*/, '')
-  .replace(/^\[?!\[[^\]]*\]\(https:\/\/(img\.shields\.io|github\.com\/[^)]*badge\.svg)[^\n]*\n/gm, '')
-  .replace(/^# [^\p{L}\p{N}\s]+\s*/mu, '# ')
-  .replace(/\]\((assets|docs)\/([\w.-]+\.(gif|png|mp4|svg))\)/g, '](media/$2)')
-  .replace(/src="(assets|docs)\/([\w.-]+)"/g, 'src="media/$2"')
-  .replace(/href="(assets|docs)\/([\w.-]+)"/g, 'href="media/$2"')
-  .replace(
-    /\]\((?!https?:|#|media\/)([^)]+)\)/g,
-    '](https://github.com/issamYahiaoui/agent-tool-confirm/blob/main/$1)',
-  );
+const readme = readmeForSite(readFileSync(join(ROOT, 'README.md'), 'utf8'));
 
 const walkthrough = `<h2 id="walkthrough">Walkthrough</h2>
-<video controls preload="metadata" poster="media/demo.png" width="100%" src="media/walkthrough.mp4">
+<p>The main use case end to end, with captions.</p>
+<video controls preload="metadata" poster="media/demo.png" width="1100" height="720" src="media/walkthrough.mp4">
   <a href="media/walkthrough.mp4">Download the walkthrough video</a>
 </video>`;
 // The README's "Try it in your browser" line becomes the page's one filled button, under the pitch.
-const tryIt = `<p class="try"><a class="btn" href="/playground/">Try it in your browser</a><a class="btn outline" href="https://github.com/issamYahiaoui/agent-tool-confirm">Source on GitHub</a></p>`;
-const body = (await marked.parse(readme))
+const tryIt = `<p class="try chips"><a class="btn arrow" href="/playground/">Try it in your browser</a><a class="btn outline" href="https://github.com/issamYahiaoui/agent-tool-confirm">Source on GitHub</a></p>`;
+const body = renderMarkdown(readme)
   .replace(
     /<p align="center"><strong><a href="[^"]*\/playground\/">Try it in your browser<\/a><\/strong>[\s\S]*?<\/p>\s*/,
     '',
   )
-  .replace(/(<h1>[^<]*<\/h1>\s*<p>[\s\S]*?<\/p>)/, `$1\n${tryIt}`)
+  .replace(/(<h1[^>]*>[^<]*<\/h1>\s*<p>[\s\S]*?<\/p>)/, `$1\n${tryIt}`)
   .replace(/(<h2[^>]*>Quickstart<\/h2>)/, `${walkthrough}\n$1`);
+
+const footer = `<footer class="foot"><div class="wrap"><span>agent-tool-confirm v${version} · MIT</span><a href="https://github.com/issamYahiaoui/agent-tool-confirm">Source on GitHub</a></div></footer>`;
 
 const html = `<!doctype html>
 <html lang="en">
@@ -76,10 +66,10 @@ ${head({
 </head>
 <body>
 ${header('home')}
-<main id="main" class="wrap article">
+<main id="main" class="wrap article prose">
 ${body}
 </main>
-<footer class="foot"><div class="wrap"><span>agent-tool-confirm v${version} · MIT</span><a href="https://github.com/issamYahiaoui/agent-tool-confirm">Source on GitHub</a></div></footer>
+${footer}
 </body>
 </html>
 `;
@@ -98,6 +88,7 @@ ${header('none')}
 <p>There is no page at this address.</p>
 <div class="chips"><a class="btn" href="/">Countersign home</a><a class="btn outline" href="/playground/">Playground</a></div>
 </main>
+${footer}
 </body>
 </html>
 `,
@@ -108,7 +99,7 @@ await bundlePlayground(join(OUT, 'playground'), version);
 writeFileSync(
   join(OUT, '_headers'),
   `/playground/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
 `,
 );

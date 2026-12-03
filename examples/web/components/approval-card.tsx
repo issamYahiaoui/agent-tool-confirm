@@ -58,16 +58,27 @@ export function ApprovalCard(props: {
           </span>
           <span className="text-fg-3">(…)</span>
         </div>
-        <table className="w-full text-sm" data-testid="tool-arguments">
-          <tbody>
-            {Object.entries(preview.call.arguments).map(([key, value]) => (
-              <tr key={key} className="border-t border-rule">
-                <td className="py-2 pr-4 font-mono text-fg-3">{key}</td>
-                <td className="py-2 font-mono break-all">{formatValue(value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <figure className="block">
+          <figcaption>Arguments</figcaption>
+          <div className="scroll">
+            <table className="data" data-testid="tool-arguments">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(preview.call.arguments).map(([key, value]) => (
+                  <tr key={key}>
+                    <td className="font-mono text-[13px] text-fg-3">{key}</td>
+                    <td className="font-mono text-[13px] break-all">{formatValue(value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </figure>
         <p className="truncate font-mono text-xs text-fg-3" title={preview.token}>
           token {preview.token.slice(0, 48)}…
         </p>

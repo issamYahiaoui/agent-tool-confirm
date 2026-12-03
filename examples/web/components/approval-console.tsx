@@ -90,7 +90,7 @@ export function ApprovalConsole({
 
   return (
     <div
-      className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+      className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
       data-ready={hydrated}
     >
       <div className="space-y-4">

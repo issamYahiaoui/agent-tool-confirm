@@ -120,12 +120,12 @@ describe('contrast', () => {
 });
 
 describe('shared stylesheet', () => {
-  // ink.css and its fonts are copied unchanged from the shared design system. Project rules go in
-  // countersign.css; to take a newer ink.css, replace the files and regenerate SHA256SUMS.
+  // ink.css, ink.js and the fonts are copied unchanged from the shared design system. Project rules go in
+  // countersign.css; to take a newer version, replace the files and regenerate SHA256SUMS.
   it('is an unedited copy', () => {
     const dir = join(ROOT, 'site/style');
     const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8').trim().split('\n');
-    expect(sums.length).toBe(7);
+    expect(sums.length).toBe(8);
     for (const line of sums) {
       const [sum, name] = line.split(/\s+/) as [string, string];
       const actual = createHash('sha256')

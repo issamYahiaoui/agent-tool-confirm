@@ -107,7 +107,7 @@ test('works from the keyboard', async ({ page, baseURL }) => {
   await expect(log(page).locator('li').first()).toContainText('Executed send_wire');
 });
 
-test('dark by default whatever the system prefers; the light choice is remembered', async ({
+test('dark by default whatever the system prefers; the icon switch is remembered', async ({
   page,
   baseURL,
 }) => {
@@ -116,14 +116,31 @@ test('dark by default whatever the system prefers; the light choice is remembere
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(await background()).toBe('rgb(10, 10, 10)');
 
-  await page.getByRole('button', { name: 'Switch to the light theme' }).click();
+  const button = page.getByRole('button', { name: 'Light theme' });
+  await expect(button).toHaveText('');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
   await expect.poll(background).toBe('rgb(255, 255, 255)');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeAttached();
   expect(await background()).toBe('rgb(255, 255, 255)');
 
-  await page.getByRole('button', { name: 'Switch to the dark theme' }).click();
+  await page.getByRole('button', { name: 'Light theme' }).click();
   await expect.poll(background).toBe('rgb(10, 10, 10)');
+});
+
+test('the payload is a JSON tree and the log can be cleared with its icon', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const payload = page.locator('#payload .tree');
+  await expect(payload).toContainText('refund_payment');
+  await expect(payload.locator('xpath=ancestor::figure').getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.locator('#log li')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear the log' }).click();
+  await expect(page.locator('#log li')).toHaveCount(0);
+
+  await page.locator('#token').fill('not-a-token');
+  await expect(page.locator('#payload')).toContainText('token must look like ctsg1.');
 });
 
 test('the header links home, to GitHub and to all projects', async ({ page, baseURL }) => {

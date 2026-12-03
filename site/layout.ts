@@ -9,7 +9,11 @@ function escape(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 }
 
-/** Meta tags, the favicon, the stylesheets and the theme script (blocking, so no flash). */
+/**
+ * Meta tags, the favicon, the stylesheets and the two scripts: theme.js blocks so a saved light
+ * theme applies before the first paint, and ink.js (deferred) adds the theme switch, copy buttons,
+ * highlighting, JSON trees and table sorting.
+ */
 export function head(page: { title: string; description: string; sheets: string[] }): string {
   return [
     '<meta charset="utf-8">',
@@ -19,10 +23,11 @@ export function head(page: { title: string; description: string; sheets: string[
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
     ...page.sheets.map((sheet) => `<link rel="stylesheet" href="${sheet}">`),
     '<script src="/theme.js"></script>',
+    '<script src="/ink.js" defer></script>',
   ].join('\n');
 }
 
-/** The project name, the playground, GitHub and all projects, and the theme button. */
+/** The project name, then the playground, all projects and GitHub, and the theme switch last. */
 export function header(current: Section): string {
   const here = (section: Section) => (section === current ? ' aria-current="page"' : '');
   return `<a class="skip" href="#main">Skip to content</a>
@@ -30,9 +35,9 @@ export function header(current: Section): string {
 <a class="brand" href="/"${here('home')}>Countersign</a>
 <nav aria-label="Main">
 <a href="/playground/"${here('playground')}>Playground</a>
-<a href="${REPO}" data-keep>GitHub</a>
 <a href="${ALL_PROJECTS}" data-keep>All projects</a>
+<a href="${REPO}" data-keep>GitHub</a>
 </nav>
-<button type="button" class="theme" id="theme" aria-label="Switch to the light theme">Light</button>
+<button class="theme" type="button" aria-label="Light theme"></button>
 </div></header>`;
 }
