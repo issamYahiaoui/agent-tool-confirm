@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.4.0...v0.5.0) (2026-12-03)
+
+### Features
+
+* **example:** restyle the approve card with the shared tokens ([72e7664](https://github.com/issamYahiaoui/agent-tool-confirm/commit/72e766479742fd81b703fde462400b17033bdf1b))
+* **site:** one monochrome style for the site, the playground and the 404 page ([d9b2b46](https://github.com/issamYahiaoui/agent-tool-confirm/commit/d9b2b468d9e0384106f402250d046a0dfcdf0c60))
+
 ## [0.4.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 ### Features
