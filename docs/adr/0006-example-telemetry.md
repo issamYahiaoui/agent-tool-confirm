@@ -5,7 +5,7 @@ Status: accepted · 2026-12-02
 ## Context
 
 ADR 0005 kept the library free of telemetry and left the `execute_tool` span to the application.
-The example backends are that application. STANDARDS 4.7 asks for traces, metrics and JSON logs with
+The example backends are that application. The project wants traces, metrics and JSON logs with
 the trace id, an `obs` compose profile with `grafana/otel-lgtm`, a dashboard in `ops/grafana/`, and
 telemetry off unless the profile is up.
 

@@ -1,5 +1,5 @@
 // Sign and verify time for the TypeScript package. Writes bench/results/ts.json.
-// Rules (STANDARDS 4.13): warm-up, >= 30 measured runs, monotonic clock, raw samples committed.
+// Rules: warm-up, >= 30 measured runs, monotonic clock, raw samples committed.
 import { execSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { writeFileSync } from 'node:fs';

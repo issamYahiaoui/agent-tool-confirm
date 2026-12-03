@@ -208,7 +208,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video and th
 
 ## Roadmap
 
-v1 is in [`ROADMAP.md`](ROADMAP.md); what comes next is ranked in [`BACKLOG.md`](BACKLOG.md).
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an MCP wrapper for destructive tools, a Web Crypto signer for Workers, Deno and browsers, key rings loaded from configuration, and a Redis spent-token store.
 
 ## License
 

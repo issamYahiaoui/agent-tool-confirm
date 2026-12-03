@@ -4,7 +4,7 @@ Status: accepted · 2026-12-01
 
 ## Context
 
-The spec asks for a library without heavy dependencies. The standards require schema validation
+The library should have no heavy dependencies, and it validates with a schema
 at every boundary: tool calls going into `preview`, and token payloads coming back to `confirm`.
 
 ## Decision
@@ -21,4 +21,4 @@ are interchangeable behind the same two interfaces.
 ## Consequences
 
 - One direct runtime dependency per language, measured in the README table.
-- The TypeScript package needs Node 22 (`node:crypto`, `Buffer`). Running on Workers or in browsers would need a Web Crypto signer; that is in the backlog.
+- The TypeScript package needs Node 22 (`node:crypto`, `Buffer`). Running on Workers or in browsers would need a Web Crypto signer; that is planned.
