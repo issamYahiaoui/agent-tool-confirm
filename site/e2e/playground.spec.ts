@@ -97,7 +97,7 @@ test('bad input gets a readable error', async ({ page, baseURL }) => {
   await expect(card(page)).toContainText('not a Countersign token');
 });
 
-test('works from the keyboard and switches theme', async ({ page, baseURL }) => {
+test('works from the keyboard', async ({ page, baseURL }) => {
   await open(page, baseURL);
   await page.getByRole('button', { name: 'Send a wire' }).focus();
   await page.keyboard.press('Enter');
@@ -105,10 +105,36 @@ test('works from the keyboard and switches theme', async ({ page, baseURL }) => 
   await page.getByRole('button', { name: 'Approve and execute' }).focus();
   await page.keyboard.press('Enter');
   await expect(log(page).locator('li').first()).toContainText('Executed send_wire');
+});
 
-  const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.getByRole('button', { name: /theme/i }).click();
-  await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
-    .not.toBe(before);
+test('dark by default whatever the system prefers; the light choice is remembered', async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await open(page, baseURL);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await background()).toBe('rgb(11, 11, 11)');
+
+  await page.getByRole('button', { name: 'Switch to the light theme' }).click();
+  await expect.poll(background).toBe('rgb(255, 255, 255)');
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeAttached();
+  expect(await background()).toBe('rgb(255, 255, 255)');
+
+  await page.getByRole('button', { name: 'Switch to the dark theme' }).click();
+  await expect.poll(background).toBe('rgb(11, 11, 11)');
+});
+
+test('the header links home, to GitHub and to all projects', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const header = page.locator('header.top');
+  await expect(header.getByRole('link', { name: 'Countersign' })).toHaveAttribute('href', '/');
+  await expect(header.getByRole('link', { name: 'GitHub' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'All projects' })).toBeVisible();
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', ''));
+  });
+  expect(fonts).toEqual(expect.arrayContaining(['Outfit', 'DM Sans', 'JetBrains Mono']));
 });

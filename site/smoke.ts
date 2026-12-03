@@ -8,6 +8,12 @@ if (!url) {
 
 const checks: [string, (response: Response, body: string) => boolean][] = [
   ['/', (r, body) => r.ok && body.includes('Countersign') && body.includes('Threat model')],
+  ['/mono.css', (r, body) => r.ok && body.includes('var(--fg)')],
+  [
+    '/fonts/dm-sans-latin-400-normal.woff2',
+    (r) => r.ok && (r.headers.get('content-type') ?? '').includes('font/woff2'),
+  ],
+  ['/no-such-page', (r, body) => r.status === 404 && body.includes('Not found')],
   ['/version.txt', (r, body) => r.ok && (!version || body.trim() === version)],
   ['/media/demo.gif', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('image/gif')],
   ['/media/walkthrough.mp4', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('video/mp4')],
@@ -37,7 +43,7 @@ async function runChecks(): Promise<number> {
     const target = new URL(path, url).toString();
     try {
       const response = await fetch(target, { redirect: 'follow' });
-      const body = path.endsWith('.gif') || path.endsWith('.mp4') ? '' : await response.text();
+      const body = /\.(gif|mp4|woff2)$/.test(path) ? '' : await response.text();
       const passed = ok(response, body);
       console.log(`${passed ? 'ok  ' : 'FAIL'} ${response.status} ${target}`);
       if (!passed) failed += 1;
