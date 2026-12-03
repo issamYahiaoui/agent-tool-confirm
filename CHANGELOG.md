@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.3.0...v0.4.0) (2026-12-03)
+
+### Features
+
+* **site:** add a playground that runs the package in the browser ([b9004aa](https://github.com/issamYahiaoui/agent-tool-confirm/commit/b9004aad58ed1b075f6226819c772533740d2308))
+
 ## [0.3.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### Features
