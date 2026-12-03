@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "lib": ["es2024", "dom", "dom.iterable"] },
+  "include": ["*.ts", "playground/**/*.ts", "test/**/*.ts", "e2e/**/*.ts"]
+}

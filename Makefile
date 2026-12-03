@@ -1,4 +1,4 @@
-.PHONY: install dev obs obs-check build test lint typecheck vectors stats stats-check bench demo e2e
+.PHONY: install dev obs obs-check build test lint typecheck vectors stats stats-check bench demo e2e playground playground-e2e
 
 install:
 	pnpm install --frozen-lockfile
@@ -59,3 +59,13 @@ demo:
 ## Browser test against a running stack (make dev)
 e2e:
 	pnpm --filter @countersign-example/web e2e
+
+## Build the site and serve it; the playground is at http://localhost:4173/playground/
+playground:
+	node site/build.ts
+	node site/serve.ts 4173
+
+## Build the site and drive the playground in Chromium (desktop and phone viewports)
+playground-e2e:
+	node site/build.ts
+	pnpm --filter @countersign/site e2e

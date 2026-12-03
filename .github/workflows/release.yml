@@ -101,10 +101,14 @@ jobs:
           cd site && pnpm exec wrangler deploy | tee deploy.log
           url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Smoke test
+      - name: Smoke test, then drive the live playground
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          SITE_URL: '${{ steps.deploy.outputs.url }}'
         run: |
-          if node site/smoke.ts "${{ steps.deploy.outputs.url }}" "${{ needs.release.outputs.version }}"; then exit 0; fi
+          if node site/smoke.ts "$SITE_URL" "${{ needs.release.outputs.version }}" \
+            && pnpm --filter @countersign/site exec playwright install --with-deps chromium \
+            && pnpm --filter @countersign/site e2e; then exit 0; fi
           gh release edit "v${{ needs.release.outputs.version }}" --notes-file <(gh release view "v${{ needs.release.outputs.version }}" --json body -q .body; printf '\n\n> [!WARNING]\n> The smoke test of the deployed site failed. See the release workflow run.\n')
           exit 1

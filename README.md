@@ -3,6 +3,8 @@
   <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Countersign: human approval for destructive agent tool calls" width="100%">
 </p>
 
+<p align="center"><strong><a href="https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/">Try it in your browser</a></strong>: sign a tool call, approve it once, then watch tampering, replay and expiry get refused. No install, no sign-up, no key.</p>
+
 # ✍️ Countersign
 
 Human approval for destructive agent tool calls, as a small library: the model cannot change the arguments between preview and execution.
@@ -15,7 +17,7 @@ Human approval for destructive agent tool calls, as a small library: the model c
   <a href="assets/demo.mp4"><img src="assets/demo.gif" alt="The approval card: the agent proposes refund_payment for cus_1001, the human approves, the refund runs once, and sending the same token again returns 409 spent." width="820"></a>
 </p>
 
-[Still image](assets/demo.png) · [Walkthrough video, 84 s, with captions](docs/walkthrough.mp4) · Live site: deployed by CI to Cloudflare Workers on every release (see [Deployment](#deployment)).
+[Still image](assets/demo.png) · [Walkthrough video, 84 s, with captions](docs/walkthrough.mp4) · Live site: [agent-tool-confirm.mr-issam-yahiaoui.workers.dev](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev) · [Playground](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/)
 
 ## Quickstart
 
@@ -224,6 +226,7 @@ What it does not do:
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
 - **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
+- **The playground is the package, not a rewrite.** The page bundles the TypeScript source with browser shims for `node:crypto` and `Buffer`, keeps all state in the page, and makes no requests. The shared vectors run through that bundle in CI. ([ADR 0009](docs/adr/0009-browser-playground.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this
@@ -247,7 +250,11 @@ The SDK features are the better choice inside their own loop. Countersign is for
 
 ## Deployment
 
-CI deploys a static site with these docs, the demo, the walkthrough video and the latest benchmark table to Cloudflare Workers (static assets) after every release, then smoke-tests the live URL. The job skips with a notice when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Config: [`site/wrangler.jsonc`](site/wrangler.jsonc).
+CI deploys a static site with these docs, the demo, the walkthrough video, the latest benchmark table and the playground to Cloudflare Workers (static assets) at <https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev> after every release, then smoke-tests the live URL and drives the live playground with its Playwright suite. The job skips with a notice when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Config: [`site/wrangler.jsonc`](site/wrangler.jsonc).
+
+### Playground
+
+[`/playground/`](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/) runs the real TypeScript package in the page, bundled by esbuild with two small browser shims: HMAC-SHA256 from [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) in place of `node:crypto`, and the few `Buffer` encodings the core uses. The HMAC key is generated in the page, the spent-token store is the in-memory one, and the clock can be moved forward to show expiry. The tools themselves are simulated. The page makes no network requests, and its content security policy (`connect-src 'none'`) enforces that, so nothing typed leaves the browser. Ed25519 is not in the browser build. The bundle runs the shared cross-language vectors in CI. Locally: `make playground`, then open http://localhost:4173/playground/. Details in [ADR 0009](docs/adr/0009-browser-playground.md).
 
 ## Development
 

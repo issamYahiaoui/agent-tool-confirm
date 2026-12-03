@@ -1,4 +1,5 @@
 // Smoke-tests the deployed site: node site/smoke.ts <url> <version>. Exits 1 on any failure.
+// The deploy job then drives the live playground with the Playwright suite (SITE_URL=<url>).
 const [url, version] = process.argv.slice(2);
 if (!url) {
   console.error('smoke test: no URL (did the deploy print one?)');
@@ -10,6 +11,19 @@ const checks: [string, (response: Response, body: string) => boolean][] = [
   ['/version.txt', (r, body) => r.ok && (!version || body.trim() === version)],
   ['/media/demo.gif', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('image/gif')],
   ['/media/walkthrough.mp4', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('video/mp4')],
+  [
+    '/playground/',
+    (r, body) =>
+      r.ok &&
+      body.includes('Countersign playground') &&
+      (!version || body.includes(`v<span id="version">${version}</span>`)) &&
+      (r.headers.get('content-security-policy') ?? '').includes("connect-src 'none'"),
+  ],
+  [
+    '/playground/playground.js',
+    (r, body) =>
+      r.ok && (r.headers.get('content-type') ?? '').includes('javascript') && body.includes('ctsg1'),
+  ],
 ];
 
 // A Worker's first deploy can take a few minutes before its workers.dev route answers, so each
