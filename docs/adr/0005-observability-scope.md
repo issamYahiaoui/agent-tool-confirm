@@ -19,5 +19,5 @@ with no-op behaviour when no SDK is installed, and without recording tool argume
 
 ## Consequences
 
-- No Grafana dashboard ships with v1. The example backends, the spans and an `obs` compose profile with `grafana/otel-lgtm` are the first observability item in `BACKLOG.md`.
+- No Grafana dashboard ships with v1. The example backends, the spans and an `obs` compose profile with `grafana/otel-lgtm` are planned as follow-up work (see ADR 0006).
 - The library keeps one runtime dependency per language.

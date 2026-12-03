@@ -1,6 +1,6 @@
 """Sign and verify time for the Python package. Writes bench/results/python.json.
 
-Rules (STANDARDS 4.13): warm-up, >= 30 measured runs, monotonic clock, raw samples committed.
+Rules: warm-up, >= 30 measured runs, monotonic clock, raw samples committed.
 """
 
 import asyncio

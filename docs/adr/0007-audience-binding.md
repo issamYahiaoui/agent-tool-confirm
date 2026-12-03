@@ -22,5 +22,5 @@ a session or a pending-approval table.
 
 - A leaked or forwarded token is useless to anyone but its approver, provided the route authenticates the approver before the guard.
 - The library still does not authenticate anyone. A resolver that reads an unauthenticated header gives no protection.
-- One approver per token. Several possible approvers, or roles, remain out of scope (SPEC); an application can mint one token per approver.
+- One approver per token. Several possible approvers, or roles, remain out of scope; an application can mint one token per approver.
 - New cross-language vectors cover a matching, mismatched, missing and case-differing audience, a rewritten `aud`, and a signed `null` or empty `aud`.

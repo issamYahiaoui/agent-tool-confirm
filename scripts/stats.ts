@@ -1,4 +1,4 @@
-// "By the numbers" (STANDARDS 4.13): measured by scripts, never typed by hand.
+// "By the numbers": measured by scripts, never typed by hand.
 //   node scripts/stats.ts collect   measure and write bench/results/stats.json
 //   node scripts/stats.ts render    rewrite the README table from the committed JSON
 //   node scripts/stats.ts check     fail if the README or the deterministic numbers are stale

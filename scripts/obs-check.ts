@@ -1,4 +1,4 @@
-// Checks the `obs` profile end to end (BACKLOG: observability for the example backends).
+// Checks the `obs` profile end to end (dashboard queries for both example backends).
 // Run after `docker compose --profile obs up --wait` and the e2e suite:
 //   node scripts/obs-check.ts
 // Every Prometheus query of ops/grafana/countersign.json must return data, confirms and refusals

@@ -14,8 +14,8 @@ the safe path the short one: the handler should not be able to read arguments fr
 - Both map error codes to the same HTTP statuses (`HTTP_STATUS_BY_CODE`): 400 malformed or invalid, 401 missing, unknown key or bad signature, 403 wrong tool or wrong audience, 409 spent, 410 expired.
 
 The NestJS module does not use `@nestjs/ai` or `@nestjs/mcp`: it guards an HTTP route that
-executes an already-chosen tool and defines no agent tools of its own. An MCP adapter that wraps
-destructive MCP tools in preview and confirm is in the backlog and would use `@nestjs/mcp`.
+executes an already-chosen tool and defines no agent tools of its own. The MCP adapter that wraps
+destructive MCP tools in preview and confirm uses `@nestjs/mcp` (ADR 0008).
 
 ## Consequences
 
