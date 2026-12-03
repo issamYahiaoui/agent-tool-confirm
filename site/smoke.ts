@@ -8,11 +8,9 @@ if (!url) {
 
 const checks: [string, (response: Response, body: string) => boolean][] = [
   ['/', (r, body) => r.ok && body.includes('Countersign') && body.includes('Threat model')],
-  ['/mono.css', (r, body) => r.ok && body.includes('var(--fg)')],
-  [
-    '/fonts/dm-sans-latin-400-normal.woff2',
-    (r) => r.ok && (r.headers.get('content-type') ?? '').includes('font/woff2'),
-  ],
+  ['/ink.css', (r, body) => r.ok && body.includes('--ink:')],
+  ['/countersign.css', (r, body) => r.ok && body.includes('var(--line-strong)')],
+  ['/fonts/dm-sans-400.woff2', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('font/woff2')],
   ['/no-such-page', (r, body) => r.status === 404 && body.includes('Not found')],
   ['/version.txt', (r, body) => r.ok && (!version || body.trim() === version)],
   ['/media/demo.gif', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('image/gif')],

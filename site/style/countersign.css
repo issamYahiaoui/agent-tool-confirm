@@ -1,0 +1,32 @@
+/*
+ * Countersign's additions to ink.css, shared by the site and the playground. ink.css is a
+ * verbatim copy and is never edited; everything project-specific lives here and uses its
+ * variables only.
+ */
+
+/* Controls you can press keep a 3:1 outline against the page. */
+.chip {
+  border-color: var(--line-strong);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* A message shown in place of a result, such as invalid input. */
+.out.error {
+  margin: 0;
+  font: 400 14px/1.6 var(--font-sans);
+}
+
+@media (max-width: 480px) {
+  .brand {
+    font-size: 18px;
+  }
+  .top nav a,
+  .theme {
+    padding: 0 9px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}

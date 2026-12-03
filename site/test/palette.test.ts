@@ -1,5 +1,6 @@
 // Every page shares one palette: black, white and neutral greys. These checks keep it that way and
 // keep text and control outlines readable in both themes.
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -41,8 +42,9 @@ describe('palette', () => {
   it('finds the stylesheets', () => {
     expect(stylesheets.map((f) => relative(ROOT, f))).toEqual(
       expect.arrayContaining([
-        'site/style/tokens.css',
-        'site/style/mono.css',
+        'site/style/ink.css',
+        'site/style/countersign.css',
+        'site/style/page.css',
         'site/playground/playground.css',
         'examples/web/app/globals.css',
       ]),
@@ -85,8 +87,8 @@ describe('contrast', () => {
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  const css = readFileSync(join(ROOT, 'site/style/tokens.css'), 'utf8');
-  const blocks = css.split(":root[data-theme='light']");
+  const css = readFileSync(join(ROOT, 'site/style/ink.css'), 'utf8');
+  const blocks = css.split('[data-theme="light"]');
   const themes = { dark: blocks[0] ?? '', light: blocks[1] ?? '' };
 
   for (const [theme, block] of Object.entries(themes)) {
@@ -95,24 +97,41 @@ describe('contrast', () => {
       if (!found) throw new Error(`--${name} missing in the ${theme} theme`);
       return found;
     };
-    const surfaces = ['bg', 'surface', 'surface-2'];
+    const surfaces = ['page', 'fill', 'fill-2'];
 
     it(`${theme}: text tokens reach 4.5:1 on every surface`, () => {
-      for (const text of ['fg', 'fg-2', 'fg-3']) {
+      for (const text of ['ink', 'ink-secondary', 'ink-meta']) {
         for (const surface of surfaces) {
           expect(ratio(token(text), token(surface)), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
         }
       }
-      expect(ratio(token('on-fg'), token('fg'))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token('on-ink'), token('ink'))).toBeGreaterThanOrEqual(4.5);
     });
 
     it(`${theme}: control outlines reach 3:1 on every surface`, () => {
       for (const surface of surfaces) {
         expect(
-          ratio(token('rule-strong'), token(surface)),
-          `rule-strong on ${surface}`,
+          ratio(token('line-strong'), token(surface)),
+          `line-strong on ${surface}`,
         ).toBeGreaterThanOrEqual(3);
       }
     });
   }
+});
+
+describe('shared stylesheet', () => {
+  // ink.css and its fonts are copied unchanged from the shared design system. Project rules go in
+  // countersign.css; to take a newer ink.css, replace the files and regenerate SHA256SUMS.
+  it('is an unedited copy', () => {
+    const dir = join(ROOT, 'site/style');
+    const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8').trim().split('\n');
+    expect(sums.length).toBe(7);
+    for (const line of sums) {
+      const [sum, name] = line.split(/\s+/) as [string, string];
+      const actual = createHash('sha256')
+        .update(readFileSync(join(dir, name)))
+        .digest('hex');
+      expect(actual, name).toBe(sum);
+    }
+  });
 });
