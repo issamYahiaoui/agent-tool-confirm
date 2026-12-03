@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### Features
+
+* **mcp:** countersign destructive tools in @nestjs/mcp servers ([ba035b0](https://github.com/issamYahiaoui/agent-tool-confirm/commit/ba035b02c3ac6a5a429353114452bdb6945cdf37))
+* **mcp:** countersign destructive tools in FastMCP servers ([00575b0](https://github.com/issamYahiaoui/agent-tool-confirm/commit/00575b0d455f0d56fb4addf612164b59e3f15a61))
+
 ## [0.2.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 ### Features
