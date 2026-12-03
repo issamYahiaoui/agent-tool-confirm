@@ -161,9 +161,9 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 |---|---|---|---|
 | Library source | 845 lines | 733 lines | `scc` code lines in `ts/src`, `python/src` |
 | Tests | 742 lines, 99 tests | 545 lines, 102 tests | `scc`; Vitest and pytest reports |
-| Example app | 1849 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
+| Example app | 1977 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 97.88% | 97.54% | V8 coverage; coverage.py |
-| Test suite wall time | 3.15 s | 4.86 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.6 s | 8.75 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
 | Package size | 26.7 KB packed | 19.0 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
@@ -172,7 +172,7 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 | Preview + confirm, HMAC (p50 / p95) | 23.69 / 40.2 µs | 76.25 / 119.69 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 41.21 / 139.73 µs | 92.39 / 137.91 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `2b19ad0`, 2026-12-02. Size and test rows: commit `b91dd2f`, 2026-12-03. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `2b19ad0`, 2026-12-02. Size and test rows: commit `b8b752f`, 2026-12-03. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -227,6 +227,7 @@ What it does not do:
 - **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
 - **The playground is the package, not a rewrite.** The page bundles the TypeScript source with browser shims for `node:crypto` and `Buffer`, keeps all state in the page, and makes no requests. The shared vectors run through that bundle in CI. ([ADR 0009](docs/adr/0009-browser-playground.md))
+- **Every page looks the same and does not rely on colour.** The site, the playground and the example share one set of black, white and grey tokens, dark by default, with states shown as a shape and a word. A test fails on any colour with a hue. ([ADR 0010](docs/adr/0010-monochrome-pages.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this

@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { State } from '@/components/ui/state';
 import type { Preview } from '@/lib/api';
 
 export type Decision = 'pending' | 'approved' | 'rejected';
 
-const BADGE = {
-  pending: { variant: 'danger', label: 'needs approval' },
-  approved: { variant: 'success', label: 'approved and executed' },
-  rejected: { variant: 'default', label: 'rejected' },
+const STATE = {
+  pending: { kind: 'warn', label: 'needs approval' },
+  approved: { kind: 'ok', label: 'approved and executed' },
+  rejected: { kind: 'none', label: 'rejected' },
 } as const;
 
 function useSecondsLeft(expiresAt: number): number {
@@ -41,11 +41,11 @@ export function ApprovalCard(props: {
   return (
     <Card data-testid="approval-card" className="overflow-hidden">
       <CardHeader>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>The agent wants to run a destructive tool</CardTitle>
-          <Badge variant={BADGE[decision].variant} data-testid="decision">
-            {BADGE[decision].label}
-          </Badge>
+          <State kind={STATE[decision].kind} data-testid="decision">
+            {STATE[decision].label}
+          </State>
         </div>
         <CardDescription>
           These arguments are signed into the token. Approving executes exactly this call, once.
@@ -53,27 +53,27 @@ export function ApprovalCard(props: {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="font-mono text-sm">
-          <span className="text-accent font-semibold" data-testid="tool-name">
+          <span className="font-medium text-fg" data-testid="tool-name">
             {preview.call.name}
           </span>
-          <span className="text-zinc-400">(…)</span>
+          <span className="text-fg-3">(…)</span>
         </div>
         <table className="w-full text-sm" data-testid="tool-arguments">
           <tbody>
             {Object.entries(preview.call.arguments).map(([key, value]) => (
-              <tr key={key} className="border-t border-zinc-100">
-                <td className="py-1.5 pr-4 font-mono text-zinc-500">{key}</td>
-                <td className="py-1.5 font-mono">{formatValue(value)}</td>
+              <tr key={key} className="border-t border-rule">
+                <td className="py-2 pr-4 font-mono text-fg-3">{key}</td>
+                <td className="py-2 font-mono break-all">{formatValue(value)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="truncate font-mono text-xs text-zinc-400" title={preview.token}>
+        <p className="truncate font-mono text-xs text-fg-3" title={preview.token}>
           token {preview.token.slice(0, 48)}…
         </p>
       </CardContent>
-      <CardFooter className="justify-between">
-        <span className="text-xs text-zinc-500" data-testid="expiry">
+      <CardFooter className="flex-wrap justify-between">
+        <span className="text-sm text-fg-3" data-testid="expiry">
           {decision === 'pending'
             ? expired
               ? 'expired'
@@ -81,10 +81,10 @@ export function ApprovalCard(props: {
             : `token ${decision}`}
         </span>
         <div className="flex gap-2">
-          <Button variant="reject" disabled={busy || decision !== 'pending'} onClick={props.onReject}>
+          <Button variant="outline" disabled={busy || decision !== 'pending'} onClick={props.onReject}>
             Reject
           </Button>
-          <Button variant="approve" disabled={busy || decision !== 'pending'} onClick={props.onApprove}>
+          <Button disabled={busy || decision !== 'pending'} onClick={props.onApprove}>
             Approve
           </Button>
         </div>

@@ -7,6 +7,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY examples/web/package.json examples/web/
 RUN pnpm install --frozen-lockfile --filter @countersign-example/web
 COPY examples/web examples/web
+# The colour and type tokens are shared with the site.
+COPY site/style/tokens.css site/style/tokens.css
 RUN pnpm --filter @countersign-example/web build
 
 FROM node:22-alpine

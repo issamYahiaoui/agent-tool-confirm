@@ -18,7 +18,7 @@ const CAPTION_SCRIPT = `
     if (!bar) {
       bar = document.createElement('div');
       bar.id = '__caption';
-      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:18px 32px;background:rgba(24,24,27,.92);color:#fff;font:500 20px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;z-index:9999';
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:18px 32px;background:rgba(10,10,10,.92);color:#fff;font:500 20px/1.4 "DM Sans",system-ui,sans-serif;text-align:center;z-index:9999';
       document.body.appendChild(bar);
       document.body.style.paddingBottom = '90px';
     }

@@ -10,5 +10,6 @@
 .git
 assets
 docs
-site
+site/*
+!site/style
 bench

@@ -1,0 +1,43 @@
+/*
+ * Colour, type and shape tokens for every Countersign page: the site, the playground and the
+ * example approve card. Black, white and neutral greys only. Dark is the default; setting
+ * data-theme="light" on <html> switches to light. Text tokens keep 4.5:1 against every surface
+ * token, and --rule-strong keeps 3:1 for the outline of anything you can press or type in.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #151515;
+  --surface-2: #222222;
+  --rule: #303030;
+  --rule-strong: #7a7a7a;
+  --fg: #f4f4f4;
+  --fg-strong: #ffffff;
+  --fg-2: #bfbfbf;
+  --fg-3: #9b9b9b;
+  --on-fg: #0b0b0b;
+
+  --font-display: 'Outfit', system-ui, sans-serif;
+  --font-text: 'DM Sans', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-field: 12px;
+  --radius-tile: 16px;
+  --radius-panel: 24px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f6f6f6;
+  --surface-2: #ececec;
+  --rule: #dedede;
+  --rule-strong: #868686;
+  --fg: #111111;
+  --fg-strong: #000000;
+  --fg-2: #444444;
+  --fg-3: #636363;
+  --on-fg: #ffffff;
+}
