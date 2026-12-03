@@ -14,6 +14,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.mp4': 'video/mp4',
   '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 /** Headers from public/_headers for a path: only the `/prefix/*` rules the site uses. */
@@ -47,7 +48,9 @@ createServer((request, response) => {
   }
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   if (!existsSync(file)) {
-    response.writeHead(404, { 'content-type': TYPES['.html'] }).end('Not found');
+    // Like the deploy's `not_found_handling: "404-page"`.
+    response.writeHead(404, { 'content-type': TYPES['.html'] });
+    createReadStream(join(ROOT, '404.html')).pipe(response);
     return;
   }
   response.writeHead(200, {

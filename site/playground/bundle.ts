@@ -3,6 +3,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build, type BuildOptions, type Plugin } from 'esbuild';
+import { head, header } from '../layout.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const CORE = new URL('../../ts/src/index.ts', import.meta.url).pathname;
@@ -37,7 +38,18 @@ export function browserBuildOptions(entry: string, outfile: string): BuildOption
 export async function bundlePlayground(outDir: string, version: string): Promise<void> {
   mkdirSync(outDir, { recursive: true });
   await build(browserBuildOptions(join(HERE, 'app.ts'), join(outDir, 'playground.js')));
-  const html = readFileSync(join(HERE, 'index.html'), 'utf8').replaceAll('{{version}}', version);
+  const html = readFileSync(join(HERE, 'index.html'), 'utf8')
+    .replace(
+      '{{head}}',
+      head({
+        title: 'Countersign playground',
+        description:
+          'Sign a destructive agent tool call, approve it once, and watch tampering, replay and expiry get refused. Runs in your browser.',
+        sheets: ['/tokens.css', '/mono.css'],
+      }),
+    )
+    .replace('{{header}}', header('playground'))
+    .replaceAll('{{version}}', version);
   writeFileSync(join(outDir, 'index.html'), html);
   copyFileSync(join(HERE, 'playground.css'), join(outDir, 'playground.css'));
 }

@@ -1,123 +1,24 @@
-:root {
-  color-scheme: light;
-  --fg: #18181b;
-  --bg: #ffffff;
-  --panel: #fafafa;
-  --muted: #52525b;
-  --line: #e4e4e7;
-  --code: #f4f4f5;
-  --accent: #6d28d9;
-  --accent-fg: #ffffff;
-  --ok: #15803d;
-  --ok-bg: #f0fdf4;
-  --bad: #b91c1c;
-  --bad-bg: #fef2f2;
-  --focus: #2563eb;
+/* Playground layout on top of tokens.css and mono.css. No colours here: tokens only. */
+.intro {
+  padding-block: 40px 0;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --fg: #fafafa;
-    --bg: #0d1117;
-    --panel: #11161d;
-    --muted: #a1a1aa;
-    --line: #2a2f37;
-    --code: #161b22;
-    --accent: #a78bfa;
-    --accent-fg: #0d1117;
-    --ok: #4ade80;
-    --ok-bg: #0f2418;
-    --bad: #f87171;
-    --bad-bg: #2a1212;
-    --focus: #60a5fa;
-  }
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --fg: #fafafa;
-  --bg: #0d1117;
-  --panel: #11161d;
-  --muted: #a1a1aa;
-  --line: #2a2f37;
-  --code: #161b22;
-  --accent: #a78bfa;
-  --accent-fg: #0d1117;
-  --ok: #4ade80;
-  --ok-bg: #0f2418;
-  --bad: #f87171;
-  --bad-bg: #2a1212;
-  --focus: #60a5fa;
-}
-
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0 auto;
-  max-width: 1120px;
-  padding: 24px 16px 48px;
-  background: var(--bg);
-  color: var(--fg);
-  font:
-    16px/1.5 ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-}
-a {
-  color: var(--accent);
-}
-code,
-pre,
-.mono {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.875rem;
-}
-code {
-  background: var(--code);
-  border-radius: 4px;
-  padding: 1px 4px;
-}
-pre {
-  background: var(--code);
-  border-radius: 6px;
-  padding: 10px 12px;
-  overflow-x: auto;
-  margin: 8px 0 0;
-}
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.top {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-.crumbs {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-h1 {
-  margin: 4px 0 8px;
-  font-size: 1.75rem;
+.intro h1 {
+  margin: 0 0 12px;
+  font-size: clamp(34px, 5vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
 }
 .lede {
   margin: 0;
-  color: var(--muted);
-  max-width: 70ch;
+  max-width: 62ch;
+  color: var(--fg-2);
+  font-size: 18px;
 }
-.notice {
-  margin: 16px 0 20px;
-  padding: 10px 14px;
-  border-left: 4px solid var(--accent);
-  background: var(--panel);
-  border-radius: 6px;
-  font-size: 0.92rem;
+#notice {
+  margin: 24px 0;
+}
+#notice code {
+  color: var(--fg);
 }
 
 .grid {
@@ -125,54 +26,37 @@ h1 {
   gap: 16px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-  min-width: 0;
-}
 .wide {
   grid-column: 1 / -1;
 }
-h2 {
-  font-size: 1.05rem;
-  margin: 0 0 12px;
+.panel h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 .step {
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rule-strong);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-size: 0.8rem;
+  font: 500 14px/1 var(--font-text);
 }
 
 label {
   display: block;
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin: 10px 0 4px;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 500;
 }
-input,
-textarea {
-  width: 100%;
-  font: inherit;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 10px;
-}
-textarea {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.875rem;
-  resize: vertical;
+.input.mono {
+  font: 400 14px/1.5 var(--font-code);
 }
 #token {
   word-break: break-all;
@@ -182,39 +66,9 @@ textarea {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-
-button {
-  font: inherit;
-  cursor: pointer;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--fg);
-  padding: 8px 14px;
-  min-height: 44px;
-}
-button:hover {
-  border-color: var(--accent);
-}
-button.primary {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: var(--accent);
-  margin-top: 14px;
-}
-button.ghost {
-  min-height: 36px;
-  padding: 4px 10px;
-  color: var(--muted);
-}
-.presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.presets button[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+#preview,
+.actions {
+  margin-top: 16px;
 }
 .actions,
 .attacks {
@@ -222,100 +76,99 @@ button.ghost {
   flex-wrap: wrap;
   gap: 8px;
 }
-.actions button {
-  margin-top: 14px;
-}
-.attacks button {
-  flex: 1 1 200px;
+.attacks .btn {
+  flex: 1 1 220px;
 }
 .hint,
-.meta {
-  color: var(--muted);
-  font-size: 0.88rem;
+#token-meta {
+  color: var(--fg-3);
+  font-size: 14px;
 }
 details {
   margin-top: 8px;
 }
 summary {
+  padding-block: 12px;
   cursor: pointer;
-  color: var(--muted);
-  font-size: 0.9rem;
+  color: var(--fg-2);
+  font-size: 14px;
 }
-
-.card {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--bg);
-}
-.card dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 12px;
-  margin: 0;
-}
-.card dt {
-  color: var(--muted);
-}
-.card dd {
-  margin: 0;
+#payload {
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
-.error {
-  color: var(--bad);
-  margin: 10px 0 0;
+#preview-error {
+  margin: 14px 0 0;
 }
+
+/* The approval card: what the token covers, as the human sees it. */
+.approval {
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-tile);
+  background: var(--bg);
+}
+.approval p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.approval dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.approval dt {
+  color: var(--fg-3);
+}
+.approval dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 400 14px/1.5 var(--font-code);
+}
+
+/* The log: a filled disc for accepted, a diamond and a dashed border for refused. */
 .log-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+}
+.log-head h2 {
+  margin: 0;
 }
 .log {
   list-style: none;
-  margin: 0;
+  margin: 16px 0 0;
   padding: 0;
   display: grid;
   gap: 8px;
 }
 .log li {
-  border-radius: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-tile);
   background: var(--bg);
   overflow-wrap: anywhere;
 }
 .log li.ok {
-  border-color: var(--ok);
-  background: var(--ok-bg);
+  border-color: var(--rule-strong);
 }
 .log li.refused {
-  border-color: var(--bad);
-  background: var(--bad-bg);
+  border: 1px dashed var(--fg);
 }
 .log strong {
-  display: block;
-}
-.log .code {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  display: flex;
 }
 .log p {
   margin: 4px 0 0;
-  font-size: 0.92rem;
+  color: var(--fg-2);
+  font-size: 14px;
 }
 
-footer {
-  margin-top: 32px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .grid,
   .row {
     grid-template-columns: minmax(0, 1fr);
-  }
-  h1 {
-    font-size: 1.4rem;
   }
 }

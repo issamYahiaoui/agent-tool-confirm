@@ -232,11 +232,15 @@ function report(action: string, outcome: Outcome, executes: boolean): void {
   );
 }
 
+/** The shape beside each log title: filled disc, diamond, or ring. The words say the same. */
+const STATE = { ok: 'state ok', refused: 'state fail', info: 'state' } as const;
+
 function addEntry(kind: 'ok' | 'refused' | 'info', title: string, lines: string[], code?: string): void {
   const item = document.createElement('li');
   item.className = kind;
   if (code) item.dataset['code'] = code;
   const heading = document.createElement('strong');
+  heading.className = STATE[kind];
   heading.textContent = title;
   item.append(heading, ...lines.map(paragraph));
   ui.log.prepend(item);
@@ -252,21 +256,12 @@ function shortJti(jti: string): string {
   return `${jti.slice(0, 8)}…`;
 }
 
-// ---- theme ----
-
-function toggleTheme(): void {
-  const root = document.documentElement;
-  const dark =
-    root.dataset['theme'] === 'dark' ||
-    (root.dataset['theme'] !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  root.dataset['theme'] = dark ? 'light' : 'dark';
-}
-
 // ---- start ----
 
 for (const preset of PRESETS) {
   const button = document.createElement('button');
   button.type = 'button';
+  button.className = 'chip';
   button.textContent = preset.label;
   button.dataset['preset'] = preset.id;
   button.addEventListener('click', () => {
@@ -283,7 +278,6 @@ for (const kind of ['tamper', 'replay', 'expire', 'forge'] as const) {
   el(kind).addEventListener('click', () => void attack(kind));
 }
 el('clear').addEventListener('click', () => ui.log.replaceChildren());
-el('theme').addEventListener('click', toggleTheme);
 setInterval(tick, 1000);
 
 const first = PRESETS[0];
