@@ -90,6 +90,51 @@ async def confirm(verified: Annotated[VerifiedCall, Depends(countersigned(counte
 
 Both take an audience resolver that runs after your authentication: `CountersignModule.forRoot({ countersign, audience: (ctx) => ctx.switchToHttp().getRequest().user?.id })` in NestJS, `countersigned(countersign, tool=..., audience=current_user_id)` in FastAPI, where `current_user_id` is any dependency returning the user id or `None`.
 
+### MCP servers
+
+An MCP host sends whatever the model asks for straight to the tool. Wrap a destructive MCP tool and a call from the model returns a preview token instead of executing; a separate `confirm` tool executes the signed call, once. Both are annotated `destructiveHint: true`, so hosts that ask the user before destructive tools show the approval step.
+
+NestJS with [`@nestjs/mcp`](https://www.npmjs.com/package/@nestjs/mcp):
+
+```ts
+import { CountersignMcpModule, CountersignedTool } from 'agent-tool-confirm/mcp';
+
+@Injectable()
+class CustomerTools {
+  @CountersignedTool({ description: 'Delete a customer', inputSchema: z.object({ customerId: z.string() }) })
+  deleteCustomer({ customerId }: { customerId: string }) {
+    return this.customers.delete(customerId); // runs only inside `confirm`
+  }
+}
+
+@Module({
+  imports: [
+    McpModule.forRoot({ name: 'customers', version: '1.0.0' }),
+    CountersignMcpModule.forRoot({ countersign, audience: (ctx) => ctx.authInfo?.clientId }),
+  ],
+  providers: [CustomerTools],
+})
+class AppModule {}
+```
+
+Python with [FastMCP](https://gofastmcp.com):
+
+```python
+from agent_tool_confirm.mcp import countersigned_tool_options, install_countersign
+
+mcp = FastMCP("customers")
+install_countersign(mcp, countersign)  # adds the gate and the `confirm` tool
+
+@mcp.tool(**countersigned_tool_options(description="Delete a customer"))
+async def delete_customer(customer_id: str) -> dict[str, str]:
+    return await customers.delete(customer_id)  # runs only inside `confirm`
+```
+
+The model calls `delete_customer` and gets `{ "status": "pending_approval", "token": "ctsg1...", "call": {...} }`. After the user approves, it calls `confirm` with the token. A refused confirm is a tool error whose structured content carries the error code below (`spent` for a replay, `bad_signature` for altered arguments). Only tools declared this way can be confirmed. Arguments are signed after schema validation: with defaults applied in TypeScript, as sent in Python.
+
+> [!WARNING]
+> The `confirm` tool is callable by the model. The approval is only as strong as the host's prompt before destructive tools: if the host auto-approves them, the model can confirm its own call. What still holds is that the arguments cannot change and a token works once.
+
 | Error code | Meaning | HTTP status in the integrations |
 |---|---|---|
 | `malformed` | not a Countersign token, or the payload does not parse | 400 |
@@ -101,7 +146,7 @@ Both take an audience resolver that runs after your authentication: `Countersign
 | `spent` | already confirmed or rejected | 409 |
 | `expired` | past `exp` (default TTL 300 s, at most one day) | 410 |
 
-Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Registry publishing is configured but switched off while the repository is private.
+Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Registry publishing is configured but switched off for now.
 
 ## Headline number
 
@@ -169,6 +214,7 @@ What it does not do:
 - **It does not hide arguments.** The payload is signed, not encrypted. Do not put secrets in tool arguments.
 - **It does not make execution exactly-once.** A token is spent before the tool runs. If the tool then fails, the approval is used up and the agent must ask again; make tools idempotent where retries matter.
 - **The in-memory store only covers one process.** Behind a load balancer, use the Postgres store.
+- **It does not make an MCP host ask the user.** The `confirm` tool is a tool like any other. If the host lets the model call destructive tools without a prompt, the model can confirm its own preview.
 
 ## Design decisions and tradeoffs
 
@@ -176,6 +222,7 @@ What it does not do:
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
 - **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
+- **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
@@ -208,7 +255,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video and th
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an MCP wrapper for destructive tools, a Web Crypto signer for Workers, Deno and browsers, key rings loaded from configuration, and a Redis spent-token store.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a Web Crypto signer for Workers, Deno and browsers, key rings loaded from configuration, and a Redis spent-token store.
 
 ## License
 
