@@ -5,11 +5,18 @@ import { PRESETS, type Preset } from './presets.ts';
 import {
   EXPLANATIONS,
   PlaygroundSession,
-  describeToken,
+  decodePayload,
   isPreview,
   tamper,
   type Outcome,
 } from './session.ts';
+
+/** The part of the shared ink.js this page uses: it draws a value as a folding JSON tree. */
+declare global {
+  interface Window {
+    ink?: { json(node: Element, value: unknown): void };
+  }
+}
 
 const session = new PlaygroundSession({ secret: crypto.getRandomValues(new Uint8Array(32)) });
 let lastSigned: { token: string; call: ToolCall; ttl: number } | undefined;
@@ -115,9 +122,25 @@ function metaFor(token: string, verified: VerifiedCall): string {
   return `${token.length} bytes · signature valid · expires in ${left} s`;
 }
 
+/** The decoded payload as a JSON tree, or the reason it cannot be read. */
+function renderPayload(token: string): void {
+  const decoded = token ? decodePayload(token) : { ok: false as const, message: 'No token.' };
+  const pre = document.createElement('pre');
+  if (decoded.ok) {
+    pre.className = 'json';
+    pre.textContent = JSON.stringify(decoded.payload, null, 2);
+    ui.payload.replaceChildren(pre);
+    window.ink?.json(pre, decoded.payload);
+  } else {
+    pre.className = 'out';
+    pre.textContent = decoded.message;
+    ui.payload.replaceChildren(pre);
+  }
+}
+
 function renderToken(): void {
   const token = ui.token.value.trim();
-  ui.payload.textContent = token ? describeToken(token) : '';
+  renderPayload(token);
   const outcome = token ? session.inspect(token) : undefined;
   shownValid = outcome?.ok;
   ui.card.replaceChildren();

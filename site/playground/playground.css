@@ -1,29 +1,25 @@
-/* Playground layout on top of ink.css and countersign.css. No colours here: tokens only. */
-.intro {
-  padding-block: 40px 0;
+/*
+ * Playground layout on top of ink.css and countersign.css. No colours here: tokens only, and every
+ * gap from the spacing scale. Inside a card a field's label sits 8px above its control, fields are
+ * 16px apart, and the cards are 24px apart.
+ */
+.playground {
+  padding-block: 60px 0;
 }
-.intro h1 {
-  margin: 0 0 12px;
-  font-size: clamp(34px, 5vw, 56px);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+.playground > .lead {
+  margin-top: 12px;
 }
-.lede {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--ink-secondary);
-  font-size: 18px;
+.playground > .note,
+.playground > .grid {
+  margin-top: 24px;
 }
-#notice {
-  margin: 24px 0;
-}
-#notice code {
+.note code {
   color: var(--ink);
 }
 
 .grid {
   display: grid;
-  gap: 16px;
+  gap: 24px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .wide {
@@ -32,8 +28,7 @@
 .card h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 16px;
+  gap: 12px;
   font-size: 20px;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -49,26 +44,27 @@
   font: 500 14px/1 var(--font-sans);
 }
 
-label {
-  display: block;
-  margin: 14px 0 6px;
-  font-size: 14px;
-  font-weight: 500;
-}
 .input.mono {
   font: 400 14px/1.5 var(--font-mono);
 }
+/* The token grows with its text, so no line is ever cut in half. */
 #token {
+  min-height: 0;
+  field-sizing: content;
   word-break: break-all;
 }
+/* Two fields side by side: labels on one line and controls on the next, even when a label wraps. */
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-rows: auto auto;
+  gap: 8px 16px;
 }
-#preview,
-.actions {
-  margin-top: 16px;
+.pair > .field {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 8px;
+  align-items: end;
 }
 .actions,
 .attacks {
@@ -79,47 +75,30 @@ label {
 .attacks .btn {
   flex: 1 1 220px;
 }
-.hint,
-#token-meta {
-  color: var(--ink-meta);
-  font-size: 14px;
-}
-details {
-  margin-top: 8px;
-}
-summary {
-  padding-block: 12px;
-  cursor: pointer;
-  color: var(--ink-secondary);
-  font-size: 14px;
-}
-#payload {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 #preview-error {
-  margin: 14px 0 0;
+  margin: 0;
 }
 
-/* The approval card: what the token covers, as the human sees it. */
+/* The decoded payload and the approval card: content 16px in from the block's edges. */
+#payload > .out {
+  border: 0;
+  border-radius: 0;
+}
 .approval {
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-tile);
-  background: var(--page);
 }
 .approval p {
-  margin: 0;
   color: var(--ink-secondary);
 }
 .approval dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 16px;
+  gap: 8px 16px;
   margin: 0;
 }
 .approval dt {
   color: var(--ink-meta);
+  font-size: 14px;
 }
 .approval dd {
   margin: 0;
@@ -134,17 +113,22 @@ summary {
   align-items: center;
   gap: 12px;
 }
-.log-head h2 {
-  margin: 0;
+.log-head .icon {
+  margin-inline-end: -12px;
 }
 .log {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 8px;
 }
+.log:empty {
+  display: none;
+}
 .log li {
+  display: grid;
+  gap: 4px;
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-tile);
@@ -157,11 +141,7 @@ summary {
 .log li.refused {
   border: 1px dashed var(--ink);
 }
-.log strong {
-  display: flex;
-}
 .log p {
-  margin: 4px 0 0;
   color: var(--ink-secondary);
   font-size: 14px;
 }
@@ -170,5 +150,13 @@ summary {
   .grid,
   .pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pair {
+    grid-template-rows: none;
+    gap: 16px;
+  }
+  .pair > .field {
+    grid-row: auto;
+    grid-template-rows: none;
   }
 }

@@ -7,14 +7,12 @@
   </head>
   <body>
     {{header}}
-    <div class="wrap" id="main">
-      <div class="intro">
-        <h1>Countersign playground</h1>
-        <p class="lede">
-          An agent proposes a destructive tool call. Countersign signs the exact arguments into a single-use
-          token; the server executes only what the human approved, once.
-        </p>
-      </div>
+    <main class="wrap playground" id="main">
+      <h1>Countersign playground</h1>
+      <p class="lead">
+        An agent proposes a destructive tool call. Countersign signs the exact arguments into a single-use
+        token; the server executes only what the human approved, once.
+      </p>
 
       <aside class="note" id="notice">
         Runs entirely in this page with the real <code>agent-tool-confirm</code> TypeScript package, bundled
@@ -23,16 +21,20 @@
         stored.
       </aside>
 
-      <main class="grid">
-        <section aria-labelledby="propose-h" class="card">
+      <div class="grid">
+        <section aria-labelledby="propose-h" class="card stack">
           <h2 id="propose-h"><span class="step">1</span> The agent proposes a call</h2>
           <div class="chips" role="group" aria-label="Example calls" id="presets"></div>
-          <label for="tool">Tool</label>
-          <input id="tool" class="input mono" autocomplete="off" spellcheck="false" />
-          <label for="args">Arguments (JSON object)</label>
-          <textarea id="args" class="textarea" rows="6" spellcheck="false"></textarea>
+          <div class="field">
+            <label for="tool">Tool</label>
+            <input id="tool" class="input mono" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="args">Arguments (JSON object)</label>
+            <textarea id="args" class="textarea" rows="6" spellcheck="false"></textarea>
+          </div>
           <div class="pair">
-            <div>
+            <div class="field">
               <label for="ttl">Expires after (seconds)</label>
               <input
                 id="ttl"
@@ -44,38 +46,47 @@
                 inputmode="numeric"
               />
             </div>
-            <div>
+            <div class="field">
               <label for="audience">Only this approver (optional)</label>
               <input id="audience" class="input" autocomplete="off" placeholder="e.g. user:alice" />
             </div>
           </div>
-          <button type="button" id="preview" class="btn outline">Sign a preview</button>
+          <div class="actions">
+            <button type="button" id="preview" class="btn outline">Sign a preview</button>
+          </div>
           <p class="out error" id="preview-error" role="alert" hidden></p>
         </section>
 
-        <section aria-labelledby="token-h" class="card">
+        <section aria-labelledby="token-h" class="card stack">
           <h2 id="token-h"><span class="step">2</span> The token</h2>
-          <label for="token">Token (you can edit it)</label>
-          <textarea id="token" class="textarea" rows="4" spellcheck="false"></textarea>
-          <p class="meta" id="token-meta"></p>
-          <details>
-            <summary>Decoded payload</summary>
-            <pre id="payload" class="out"></pre>
-          </details>
+          <div class="field">
+            <label for="token">Token (you can edit it)</label>
+            <textarea id="token" class="textarea" rows="4" spellcheck="false"></textarea>
+            <p class="meta" id="token-meta"></p>
+          </div>
+          <figure class="block">
+            <figcaption>Decoded payload</figcaption>
+            <div id="payload"></div>
+          </figure>
         </section>
 
-        <section aria-labelledby="card-h" class="card">
+        <section aria-labelledby="card-h" class="card stack">
           <h2 id="card-h"><span class="step">3</span> The human approves</h2>
-          <div id="card" class="approval" aria-live="polite"></div>
-          <label for="approver">Approving as (optional)</label>
-          <input id="approver" class="input" autocomplete="off" placeholder="e.g. user:alice" />
+          <figure class="block">
+            <figcaption>Approval card</figcaption>
+            <div id="card" class="approval" aria-live="polite"></div>
+          </figure>
+          <div class="field">
+            <label for="approver">Approving as (optional)</label>
+            <input id="approver" class="input" autocomplete="off" placeholder="e.g. user:alice" />
+          </div>
           <div class="actions">
             <button type="button" id="approve" class="btn">Approve and execute</button>
             <button type="button" id="reject" class="btn outline">Reject</button>
           </div>
         </section>
 
-        <section aria-labelledby="attack-h" class="card">
+        <section aria-labelledby="attack-h" class="card stack">
           <h2 id="attack-h"><span class="step">4</span> Try to get around it</h2>
           <div class="attacks">
             <button type="button" id="tamper" class="btn outline">Change the arguments</button>
@@ -83,20 +94,26 @@
             <button type="button" id="expire" class="btn outline">Jump past the expiry</button>
             <button type="button" id="forge" class="btn outline">Sign with another key</button>
           </div>
-          <p class="hint">
+          <p class="meta">
             Each one sends a token to <code>confirm</code> and shows what the server would do with it.
           </p>
         </section>
 
-        <section aria-labelledby="log-h" class="card wide">
+        <section aria-labelledby="log-h" class="card stack wide">
           <div class="log-head">
             <h2 id="log-h">What the server did</h2>
-            <button type="button" id="clear" class="chip">Clear</button>
+            <button
+              type="button"
+              id="clear"
+              class="icon clear"
+              aria-label="Clear the log"
+              title="Clear the log"
+            ></button>
           </div>
           <ol id="log" class="log" aria-live="polite"></ol>
         </section>
-      </main>
-    </div>
+      </div>
+    </main>
     <footer class="foot">
       <div class="wrap">
         <span>agent-tool-confirm v{{version}} · MIT</span>
@@ -106,6 +123,8 @@
         </span>
       </div>
     </footer>
-    <noscript><p class="out error">The playground needs JavaScript.</p></noscript>
+    <noscript
+      ><p class="wrap"><span class="out error">The playground needs JavaScript.</span></p></noscript
+    >
   </body>
 </html>

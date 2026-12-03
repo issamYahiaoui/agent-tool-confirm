@@ -124,13 +124,21 @@ export function tamper(token: string): { token: string; change: string } {
   };
 }
 
-/** Reads a token's payload for display, without trusting it. */
-export function describeToken(token: string): string {
+/** The decoded payload of a token, or why it cannot be decoded. Never verifies the signature. */
+export function decodePayload(
+  token: string,
+): { ok: true; payload: unknown } | { ok: false; message: string } {
   try {
-    return JSON.stringify(decodeToken(token).payload, null, 2);
+    return { ok: true, payload: decodeToken(token).payload };
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** The payload as indented JSON, or the reason it cannot be read. */
+export function describeToken(token: string): string {
+  const decoded = decodePayload(token);
+  return decoded.ok ? JSON.stringify(decoded.payload, null, 2) : decoded.message;
 }
 
 export function isPreview(value: Preview | Outcome): value is Preview {
