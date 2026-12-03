@@ -12,4 +12,5 @@ site/public/
 examples/web/next-env.d.ts
 bench/results/
 site/style/ink.css
+site/style/ink.js
 site/style/fonts/

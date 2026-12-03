@@ -16,6 +16,8 @@ export default tseslint.config(
       'python/**',
       'site/public/**',
       'site/.wrangler/**',
+      // A verbatim copy of the shared design system's script; never edited here.
+      'site/style/ink.js',
     ],
   },
   js.configs.recommended,
