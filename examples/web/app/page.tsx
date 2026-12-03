@@ -11,14 +11,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const customers = await api.customers(backend);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
-      <div className="space-y-3">
-        <h1 className="text-4xl leading-tight tracking-tight">Approve a tool call</h1>
-        <p className="max-w-2xl text-fg-2">
+    <main className="wrap pt-[60px] pb-[88px]">
+      <div>
+        <h1>Approve a tool call</h1>
+        <p className="lead mt-3">
           The agent proposes a destructive tool call. The backend signs the exact arguments into a single-use
           token. You approve or reject; the backend executes what the token says, once.
         </p>
-        <nav className="flex flex-wrap gap-2 pt-2" aria-label="Backend">
+        <nav className="mt-6 flex flex-wrap gap-2" aria-label="Backend">
           {BACKENDS.map((b) => (
             <Link
               key={b}
@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       {customers.ok ? (
         <ApprovalConsole key={backend} backend={backend} initialCustomers={customers.data.customers} />
       ) : (
-        <p className="rounded-2xl border border-dashed border-fg p-4 text-sm" role="alert">
+        <p className="out error mt-6" role="alert">
           {customers.error.message}. Start it with <code>docker compose up</code>.
         </p>
       )}

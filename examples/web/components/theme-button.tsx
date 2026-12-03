@@ -3,32 +3,34 @@
 import { useEffect, useState } from 'react';
 import { THEME_KEY } from '@/lib/theme';
 
-/** Dark is the default; this switches to light and back, and remembers the choice. */
+/**
+ * The shared theme switch: an icon and no text, a sun in the dark theme and a moon in the light one
+ * (drawn by ink.css). Dark is the default; pressing it switches to light and back, and the choice is
+ * remembered.
+ */
 export function ThemeButton() {
   const [light, setLight] = useState(false);
   useEffect(() => setLight(document.documentElement.dataset['theme'] === 'light'), []);
 
   const toggle = () => {
-    const next = !light;
-    const root = document.documentElement;
-    if (next) root.dataset['theme'] = 'light';
-    else delete root.dataset['theme'];
+    const next = light ? 'dark' : 'light';
+    document.documentElement.dataset['theme'] = next;
     try {
-      localStorage.setItem(THEME_KEY, next ? 'light' : 'dark');
+      localStorage.setItem(THEME_KEY, next);
     } catch {
       // Storage can be blocked; the switch still works for this page.
     }
-    setLight(next);
+    setLight(!light);
   };
 
   return (
     <button
+      className="theme"
       type="button"
+      aria-label="Light theme"
+      title="Light theme"
+      aria-pressed={light}
       onClick={toggle}
-      aria-label={`Switch to the ${light ? 'dark' : 'light'} theme`}
-      className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-2.5 text-sm font-medium hover:bg-surface-2 sm:px-3.5 sm:text-[15px]"
-    >
-      {light ? 'Dark' : 'Light'}
-    </button>
+    />
   );
 }
