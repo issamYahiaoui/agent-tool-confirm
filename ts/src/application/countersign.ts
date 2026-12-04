@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { randomBytes, toBase64Url, utf8 } from '../domain/bytes.ts';
 import {
   AudienceMismatchError,
   BadSignatureError,
@@ -15,19 +15,23 @@ import {
   audienceSchema,
   decodeToken,
   signingInputFor,
+  type DecodedToken,
   type TokenPayload,
 } from '../domain/token.ts';
-import type { Signer, Verifier } from '../ports/keys.ts';
+import type { AnySigner, AnyVerifier } from '../ports/keys.ts';
 import type { SpentTokenStore } from '../ports/spent-token-store.ts';
 
 const DEFAULT_TTL_SECONDS = 300;
 const MAX_TTL_SECONDS = 86_400;
 
 export interface CountersignOptions {
-  /** Key that signs new tokens. If it can also verify, it is added to the verifiers. */
-  readonly signer: Signer;
+  /**
+   * Key that signs new tokens. If it can also verify, it is added to the verifiers. A Web Crypto
+   * key signs asynchronously: use `previewAsync` and `inspectAsync` with it.
+   */
+  readonly signer: AnySigner;
   /** Extra keys accepted when verifying, for example the previous key during rotation. */
-  readonly verifiers?: readonly Verifier[];
+  readonly verifiers?: readonly AnyVerifier[];
   /** Where spent token ids are recorded. */
   readonly store: SpentTokenStore;
   /** How long a preview stays confirmable. Default 300 seconds, at most one day. */
@@ -95,8 +99,8 @@ const ttlSchema = z.number().int().min(1).max(MAX_TTL_SECONDS);
  * The model never resubmits arguments: `confirm` returns the call stored in the token.
  */
 export class Countersign {
-  readonly #signer: Signer;
-  readonly #verifiers: ReadonlyMap<string, Verifier>;
+  readonly #signer: AnySigner;
+  readonly #verifiers: ReadonlyMap<string, AnyVerifier>;
   readonly #store: SpentTokenStore;
   readonly #ttl: number;
   readonly #leeway: number;
@@ -115,17 +119,39 @@ export class Countersign {
       .max(300)
       .parse(options.leewaySeconds ?? 0);
     this.#now = options.now ?? (() => Date.now() / 1000);
-    this.#newTokenId = options.newTokenId ?? (() => randomBytes(16).toString('base64url'));
+    this.#newTokenId = options.newTokenId ?? (() => toBase64Url(randomBytes(16)));
   }
 
-  /** Signs the exact call into a short-lived, single-use token. */
+  /**
+   * Signs the exact call into a short-lived, single-use token. Needs a synchronous signer such as
+   * `HmacKey`; with a Web Crypto key, use `previewAsync`.
+   */
   preview(call: ToolCall, options: PreviewOptions = {}): Preview {
+    const payload = this.#payloadFor(call, options);
+    const signingInput = signingInputFor(payload);
+    const signature = this.#signer.sign(utf8(signingInput));
+    if (!(signature instanceof Uint8Array)) {
+      void signature.catch(() => undefined);
+      throw new TypeError(`key "${this.#signer.kid}" signs asynchronously; use previewAsync`);
+    }
+    return previewOf(payload, assembleToken(signingInput, signature));
+  }
+
+  /** `preview` for any signer, including Web Crypto keys that sign asynchronously. */
+  async previewAsync(call: ToolCall, options: PreviewOptions = {}): Promise<Preview> {
+    const payload = this.#payloadFor(call, options);
+    const signingInput = signingInputFor(payload);
+    const signature = await this.#signer.sign(utf8(signingInput));
+    return previewOf(payload, assembleToken(signingInput, signature));
+  }
+
+  #payloadFor(call: ToolCall, options: PreviewOptions): TokenPayload {
     const parsed = toolCallSchema.safeParse(call);
     if (!parsed.success) throw new InvalidToolCallError(z.prettifyError(parsed.error));
     const ttl = ttlSchema.parse(options.ttlSeconds ?? this.#ttl);
     const audience = options.audience === undefined ? undefined : audienceSchema.parse(options.audience);
     const iat = Math.floor(this.#now());
-    const payload: TokenPayload = {
+    return {
       v: 1,
       alg: this.#signer.alg,
       kid: this.#signer.kid,
@@ -135,29 +161,42 @@ export class Countersign {
       ...(audience === undefined ? {} : { aud: audience }),
       call: parsed.data,
     };
-    const signingInput = signingInputFor(payload);
-    const signature = this.#signer.sign(Buffer.from(signingInput, 'ascii'));
-    return {
-      token: assembleToken(signingInput, signature),
-      call: payload.call,
-      jti: payload.jti,
-      issuedAt: payload.iat,
-      expiresAt: payload.exp,
-      ...(audience === undefined ? {} : { audience }),
-    };
   }
 
   /**
    * Verifies signature and expiry without spending the token. Use it to render the approval card.
-   * Pass `audience` to also refuse a token bound to a different approver.
+   * Pass `audience` to also refuse a token bound to a different approver. Needs a synchronous
+   * verifier for the token's key; with a Web Crypto key, use `inspectAsync`.
    */
   inspect(token: string, options: InspectOptions = {}): VerifiedCall {
-    const { payload, signingInput, signature } = decodeToken(token);
-    const verifier = this.#verifiers.get(payload.kid);
-    if (!verifier || verifier.alg !== payload.alg) {
-      throw new UnknownKeyError(`no ${payload.alg} key with id "${payload.kid}"`);
+    const { decoded, verifier } = this.#decode(token);
+    const valid = verifier.verify(decoded.signingInput, decoded.signature);
+    if (typeof valid !== 'boolean') {
+      void valid.catch(() => undefined);
+      throw new TypeError(`key "${verifier.kid}" verifies asynchronously; use inspectAsync`);
     }
-    if (!verifier.verify(signingInput, signature)) {
+    return this.#accept(decoded.payload, valid, options);
+  }
+
+  /** `inspect` for any verifier, including Web Crypto keys that verify asynchronously. */
+  async inspectAsync(token: string, options: InspectOptions = {}): Promise<VerifiedCall> {
+    const { decoded, verifier } = this.#decode(token);
+    const valid = await verifier.verify(decoded.signingInput, decoded.signature);
+    return this.#accept(decoded.payload, valid, options);
+  }
+
+  #decode(token: string): { decoded: DecodedToken; verifier: AnyVerifier } {
+    const decoded = decodeToken(token);
+    const { alg, kid } = decoded.payload;
+    const verifier = this.#verifiers.get(kid);
+    if (!verifier || verifier.alg !== alg) {
+      throw new UnknownKeyError(`no ${alg} key with id "${kid}"`);
+    }
+    return { decoded, verifier };
+  }
+
+  #accept(payload: TokenPayload, validSignature: boolean, options: InspectOptions): VerifiedCall {
+    if (!validSignature) {
       throw new BadSignatureError('signature does not match the token payload');
     }
     if (this.#now() > payload.exp + this.#leeway) {
@@ -189,7 +228,7 @@ export class Countersign {
   }
 
   async #spend(token: string, options: SpendOptions): Promise<VerifiedCall> {
-    const verified = this.inspect(token);
+    const verified = await this.inspectAsync(token);
     if (options.tool !== undefined && options.tool !== verified.call.name) {
       throw new ToolMismatchError(`token covers "${verified.call.name}", not "${options.tool}"`);
     }
@@ -198,6 +237,17 @@ export class Countersign {
     if (!fresh) throw new TokenSpentError(`token ${verified.jti} was already used`);
     return verified;
   }
+}
+
+function previewOf(payload: TokenPayload, token: string): Preview {
+  return {
+    token,
+    call: payload.call,
+    jti: payload.jti,
+    issuedAt: payload.iat,
+    expiresAt: payload.exp,
+    ...(payload.aud === undefined ? {} : { audience: payload.aud }),
+  };
 }
 
 /** A bound token needs the same approver; an unbound token accepts anyone. */
@@ -210,9 +260,9 @@ function checkAudience(bound: string | undefined, presented: string | undefined)
   );
 }
 
-function indexVerifiers(signer: Signer, extra: readonly Verifier[]): Map<string, Verifier> {
+function indexVerifiers(signer: AnySigner, extra: readonly AnyVerifier[]): Map<string, AnyVerifier> {
   const all = isVerifier(signer) ? [signer, ...extra] : [...extra];
-  const byKid = new Map<string, Verifier>();
+  const byKid = new Map<string, AnyVerifier>();
   for (const verifier of all) {
     if (byKid.has(verifier.kid)) throw new RangeError(`duplicate key id "${verifier.kid}"`);
     byKid.set(verifier.kid, verifier);
@@ -220,6 +270,6 @@ function indexVerifiers(signer: Signer, extra: readonly Verifier[]): Map<string,
   return byKid;
 }
 
-function isVerifier(value: Signer): value is Signer & Verifier {
-  return typeof (value as Partial<Verifier>).verify === 'function';
+function isVerifier(value: AnySigner): value is AnySigner & AnyVerifier {
+  return typeof (value as Partial<AnyVerifier>).verify === 'function';
 }
