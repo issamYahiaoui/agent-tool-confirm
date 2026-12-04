@@ -1,6 +1,6 @@
 # 0009. A playground that runs the package in the browser
 
-Status: accepted · 2026-12-03
+Status: accepted · 2026-12-03 · shims replaced by the `web` entry point on 2026-12-04 ([ADR 0011](0011-web-crypto-keys.md))
 
 ## Context
 
@@ -44,3 +44,10 @@ that outlives a single request, which a stateless Worker endpoint would not keep
   test fails, rather than the playground drifting quietly.
 - A Web Crypto signer in the package would remove the `node:crypto` shim; the playground would
   then switch to it.
+
+## Update, 2026-12-04
+
+The package now has a `web` entry point whose keys use Web Crypto and whose core needs no
+`Buffer` ([ADR 0011](0011-web-crypto-keys.md)). The playground bundles that entry point with no
+shims and signs with `WebCryptoHmacKey`; `@noble/hashes` is gone. Ed25519 works in the browser
+build too, and the bundle test now runs every vector, Ed25519 included.
