@@ -37,7 +37,7 @@ export class ConfirmTool {
   })
   async confirm({ token }: z.infer<typeof confirmInput>, context: McpContext): Promise<unknown> {
     try {
-      const tool = this.wrappedTool(this.countersign.inspect(token).call.name);
+      const tool = this.wrappedTool((await this.countersign.inspectAsync(token)).call.name);
       const audience = await this.options.audience?.(context);
       const verified = await this.countersign.confirm(token, {
         tool: tool.name,
