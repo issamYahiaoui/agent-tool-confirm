@@ -1,16 +1,17 @@
 // What the playground does, without the page: one throwaway key, one spent-token store and a
-// clock the visitor can move forward. Every check runs through the real Countersign class.
+// clock the visitor can move forward. Every check runs through the real Countersign class, from
+// the package's `web` entry point: the key signs with the browser's Web Crypto.
 import {
   Countersign,
   CountersignError,
-  HmacKey,
   MemorySpentTokenStore,
+  WebCryptoHmacKey,
   decodeToken,
   type ErrorCode,
   type Preview,
   type ToolCall,
   type VerifiedCall,
-} from 'agent-tool-confirm';
+} from 'agent-tool-confirm/web';
 
 export type Outcome =
   | { readonly ok: true; readonly verified: VerifiedCall }
@@ -49,7 +50,7 @@ export class PlaygroundSession {
     this.#clock = options.clock ?? (() => Date.now() / 1000);
     this.kid = `playground-${hex(options.secret.slice(0, 3))}`;
     this.#countersign = new Countersign({
-      signer: new HmacKey({ kid: this.kid, secret: options.secret }),
+      signer: new WebCryptoHmacKey({ kid: this.kid, secret: options.secret }),
       store: new MemorySpentTokenStore(),
       now: () => this.now(),
     });
@@ -64,20 +65,19 @@ export class PlaygroundSession {
     this.#offsetSeconds += seconds;
   }
 
-  preview(call: ToolCall, options: { ttlSeconds: number; audience?: string }): Preview | Outcome {
+  async preview(
+    call: ToolCall,
+    options: { ttlSeconds: number; audience?: string },
+  ): Promise<Preview | Outcome> {
     try {
-      return this.#countersign.preview(call, options);
+      return await this.#countersign.previewAsync(call, options);
     } catch (error) {
       return refusal(error);
     }
   }
 
-  inspect(token: string): Outcome {
-    try {
-      return { ok: true, verified: this.#countersign.inspect(token) };
-    } catch (error) {
-      return refusal(error);
-    }
+  inspect(token: string): Promise<Outcome> {
+    return settle(this.#countersign.inspectAsync(token));
   }
 
   confirm(token: string, audience?: string): Promise<Outcome> {
@@ -92,14 +92,14 @@ export class PlaygroundSession {
    * Signs the same call with a key the server does not hold, under the same key id: what an
    * attacker who guessed the key id but not the secret could produce.
    */
-  forge(call: ToolCall, ttlSeconds: number): string {
+  async forge(call: ToolCall, ttlSeconds: number): Promise<string> {
     const forged = this.#secret.map((byte) => byte ^ 0xff);
     const attacker = new Countersign({
-      signer: new HmacKey({ kid: this.kid, secret: forged }),
+      signer: new WebCryptoHmacKey({ kid: this.kid, secret: forged }),
       store: new MemorySpentTokenStore(),
       now: () => this.now(),
     });
-    return attacker.preview(call, { ttlSeconds }).token;
+    return (await attacker.previewAsync(call, { ttlSeconds })).token;
   }
 }
 

@@ -41,7 +41,7 @@ export class CountersignedToolInterceptor implements NestInterceptor {
       return next.handle();
     }
     const audience = await this.options.audience?.(mcp.getContext());
-    const preview = this.countersign.preview(
+    const preview = await this.countersign.previewAsync(
       { name, arguments: input },
       audience === undefined ? {} : { audience },
     );

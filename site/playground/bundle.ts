@@ -1,19 +1,18 @@
-// Bundles the playground for the browser: the agent-tool-confirm source as it ships, with
-// `node:crypto` and `Buffer` swapped for the small shims in ./shims.
+// Bundles the playground for the browser from the agent-tool-confirm source, through the package's
+// `web` entry point. Nothing there needs Node: keys sign with Web Crypto, so there are no shims.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build, type BuildOptions, type Plugin } from 'esbuild';
 import { head, header } from '../layout.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
-const CORE = new URL('../../ts/src/index.ts', import.meta.url).pathname;
+const CORE = new URL('../../ts/src/web.ts', import.meta.url).pathname;
 
-/** Points the package name at its source and `node:crypto` at the browser shim. */
+/** Points the package's `web` entry at its source, so the page always runs the current code. */
 const browserCore: Plugin = {
   name: 'countersign-browser',
   setup(builder) {
-    builder.onResolve({ filter: /^agent-tool-confirm$/ }, () => ({ path: CORE }));
-    builder.onResolve({ filter: /^node:crypto$/ }, () => ({ path: join(HERE, 'shims/node-crypto.ts') }));
+    builder.onResolve({ filter: /^agent-tool-confirm\/web$/ }, () => ({ path: CORE }));
   },
 };
 
@@ -28,7 +27,6 @@ export function browserBuildOptions(entry: string, outfile: string): BuildOption
     target: 'es2022',
     minify: true,
     legalComments: 'none',
-    inject: [join(HERE, 'shims/buffer.ts')],
     plugins: [browserCore],
     logLevel: 'warning',
   };

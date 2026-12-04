@@ -4,11 +4,6 @@
  * variables only.
  */
 
-/* Controls you can press keep a 3:1 outline against the page. */
-.chip {
-  border-color: var(--line-strong);
-}
-
 .mono {
   font-family: var(--font-mono);
 }

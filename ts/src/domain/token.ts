@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fromBase64Url, fromUtf8, toBase64Url, utf8 } from './bytes.ts';
 import { canonicalJson } from './canonical-json.ts';
 import { MalformedTokenError } from './errors.ts';
 import { toolCallSchema, type ToolCall } from './tool-call.ts';
@@ -50,11 +51,11 @@ export interface DecodedToken {
 }
 
 export function signingInputFor(payload: TokenPayload): string {
-  return `${TOKEN_PREFIX}.${toBase64Url(canonicalJson(payload))}`;
+  return `${TOKEN_PREFIX}.${toBase64Url(utf8(canonicalJson(payload)))}`;
 }
 
 export function assembleToken(signingInput: string, signature: Uint8Array): string {
-  return `${signingInput}.${Buffer.from(signature).toString('base64url')}`;
+  return `${signingInput}.${toBase64Url(signature)}`;
 }
 
 /** Parses a token without trusting it. The caller must verify the signature before using it. */
@@ -70,11 +71,11 @@ export function decodeToken(token: unknown): DecodedToken {
   if (!isBase64Url(body) || !isBase64Url(sig)) {
     throw new MalformedTokenError('token segments must be unpadded base64url');
   }
-  const payload = parsePayload(Buffer.from(body, 'base64url').toString('utf8'));
+  const payload = parsePayload(fromUtf8(fromBase64Url(body)));
   return {
     payload,
-    signingInput: Buffer.from(`${prefix}.${body}`, 'ascii'),
-    signature: Buffer.from(sig, 'base64url'),
+    signingInput: utf8(`${prefix}.${body}`),
+    signature: fromBase64Url(sig),
   };
 }
 
@@ -91,10 +92,6 @@ function parsePayload(json: string): TokenPayload {
   }
   const { aud, ...rest } = parsed.data;
   return aud === undefined ? rest : { ...rest, aud };
-}
-
-function toBase64Url(text: string): string {
-  return Buffer.from(text, 'utf8').toString('base64url');
 }
 
 function isBase64Url(segment: string): boolean {

@@ -64,6 +64,23 @@ const { token } = countersign.preview(call, { audience: owner.id });
 const verified = await countersign.confirm(token, { tool: 'refund_payment', audience: session.userId });
 ```
 
+### Workers, Deno and browsers
+
+`agent-tool-confirm/web` needs nothing from Node: no `node:crypto`, no `Buffer`. Its keys sign and verify with Web Crypto (`crypto.subtle`), which is asynchronous, so use `previewAsync` and `inspectAsync`; `confirm` and `reject` already return promises. The tokens are byte for byte the ones `HmacKey` and `Ed25519Signer` produce, so a Worker can confirm what a Node service signed, and the reverse.
+
+```ts
+import { Countersign, MemorySpentTokenStore, WebCryptoHmacKey } from 'agent-tool-confirm/web';
+
+const countersign = new Countersign({
+  signer: new WebCryptoHmacKey({ kid: 'k1', secret: env.COUNTERSIGN_SECRET }), // base64url, >= 32 bytes
+  store: new MemorySpentTokenStore(), // use a shared store in production: each isolate has its own memory
+});
+const { token } = await countersign.previewAsync(call);
+const verified = await countersign.confirm(token, { tool: 'refund_payment' });
+```
+
+`WebCryptoEd25519Signer` and `WebCryptoEd25519Verifier` cover Ed25519; `await signer.publicKey()` gives the raw key for verifiers. On Node the main entry exports these too, and both kinds of key can sit in one `verifiers` list during a rotation. The sync `preview` and `inspect` refuse a Web Crypto key with a message that names the async method. CI runs the shared vectors through these keys under Node and inside `workerd`, the Workers runtime, through Miniflare.
+
 Python (3.12+, one runtime dependency):
 
 ```python
@@ -152,27 +169,27 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 
 ## Headline number
 
-<!-- HEADLINE:START -->Signing and then confirming a tool call costs 23.69 µs p50 in Node and 76.25 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes.<!-- HEADLINE:END --> Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
+<!-- HEADLINE:START -->Signing and then confirming a tool call costs 19.7 µs p50 in Node and 91.86 µs in CPython with HMAC-SHA256 and the in-memory store; a token for a four-argument call is 365 bytes.<!-- HEADLINE:END --> Reproduce with `make bench`, which writes the raw samples to [`bench/results/`](bench/results/). The full table is below.
 
 ## By the numbers
 
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 845 lines | 733 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 742 lines, 99 tests | 545 lines, 102 tests | `scc`; Vitest and pytest reports |
+| Library source | 1079 lines | 733 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1065 lines, 156 tests | 545 lines, 102 tests | `scc`; Vitest and pytest reports |
 | Example app | 1939 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 97.88% | 97.54% | V8 coverage; coverage.py |
-| Test suite wall time | 2.64 s | 3.93 s | whole suite incl. PGlite / SQLite stores |
+| Line coverage | 98.51% | 97.54% | V8 coverage; coverage.py |
+| Test suite wall time | 3.51 s | 5 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 26.7 KB packed | 19.0 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 32.4 KB packed | 19.0 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
-| Sign, HMAC (p50 / p95) | 11.13 / 15.84 µs | 53.61 / 90.21 µs | `preview()`, 1000 runs after warm-up |
-| Verify, HMAC (p50 / p95) | 7.62 / 12.42 µs | 13.82 / 14.96 µs | `inspect()`: signature, expiry, schema |
-| Preview + confirm, HMAC (p50 / p95) | 23.69 / 40.2 µs | 76.25 / 119.69 µs | with the in-memory spent store |
-| Sign / verify, Ed25519 (p50) | 41.21 / 139.73 µs | 92.39 / 137.91 µs | node:crypto; `cryptography` |
+| Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
+| Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
+| Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
+| Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `2b19ad0`, 2026-12-02. Size and test rows: commit `df9b4bd`, 2026-12-03. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `7eda2fa`, 2026-12-04. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -222,11 +239,12 @@ What it does not do:
 
 - **Own token format, not JWT.** Seven fixed fields and one optional, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
-- **Schema validation, Node and stdlib crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto`, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
+- **Schema validation, platform crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto` or Web Crypto, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
+- **Web Crypto beside `node:crypto`, not instead of it.** The core imports nothing from Node and uses a native `Buffer` only when the runtime has one; Web Crypto keys add `previewAsync` and `inspectAsync` and leave the sync `preview` and `inspect` as they were, so existing callers change nothing. ([ADR 0011](docs/adr/0011-web-crypto-keys.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
 - **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
-- **The playground is the package, not a rewrite.** The page bundles the TypeScript source with browser shims for `node:crypto` and `Buffer`, keeps all state in the page, and makes no requests. The shared vectors run through that bundle in CI. ([ADR 0009](docs/adr/0009-browser-playground.md))
+- **The playground is the package, not a rewrite.** The page bundles the package's `web` entry point with no shims, keeps all state in the page, and makes no requests. The shared vectors run through that bundle in CI. ([ADR 0009](docs/adr/0009-browser-playground.md))
 - **Every page looks the same and does not rely on colour.** The site, the playground and the example share one set of black, white and grey tokens, dark by default, with states shown as a shape and a word. A test fails on any colour with a hue. ([ADR 0010](docs/adr/0010-monochrome-pages.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
@@ -255,7 +273,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ### Playground
 
-[`/playground/`](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/) runs the real TypeScript package in the page, bundled by esbuild with two small browser shims: HMAC-SHA256 from [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) in place of `node:crypto`, and the few `Buffer` encodings the core uses. The HMAC key is generated in the page, the spent-token store is the in-memory one, and the clock can be moved forward to show expiry. The tools themselves are simulated. The page makes no network requests, and its content security policy (`connect-src 'none'`) enforces that, so nothing typed leaves the browser. Ed25519 is not in the browser build. The bundle runs the shared cross-language vectors in CI. Locally: `make playground`, then open http://localhost:4173/playground/. Details in [ADR 0009](docs/adr/0009-browser-playground.md).
+[`/playground/`](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/) runs the real TypeScript package in the page: esbuild bundles its `agent-tool-confirm/web` entry point as it is, and the key signs with the browser's Web Crypto. The HMAC key is generated in the page, the spent-token store is the in-memory one, and the clock can be moved forward to show expiry. The tools themselves are simulated. The page makes no network requests, and its content security policy (`connect-src 'none'`) enforces that, so nothing typed leaves the browser. The bundle runs the shared cross-language vectors, Ed25519 included, in CI. Locally: `make playground`, then open http://localhost:4173/playground/. Details in [ADR 0009](docs/adr/0009-browser-playground.md).
 
 ## Development
 
@@ -263,7 +281,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a Web Crypto signer for Workers, Deno and browsers, key rings loaded from configuration, and a Redis spent-token store.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: key rings loaded from configuration, property-based tests for canonical JSON, and a Redis spent-token store.
 
 ## License
 

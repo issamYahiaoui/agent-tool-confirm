@@ -1,9 +1,10 @@
 # agent-tool-confirm (TypeScript)
 
-✍️ Countersign for Node 22: human approval for destructive agent tool calls. The model cannot change the arguments between preview and execution.
+✍️ Countersign for Node 22, Cloudflare Workers, Deno and browsers: human approval for destructive agent tool calls. The model cannot change the arguments between preview and execution.
 
 ```ts
 import { Countersign, HmacKey, MemorySpentTokenStore } from 'agent-tool-confirm';
+import { WebCryptoHmacKey, WebCryptoEd25519Signer } from 'agent-tool-confirm/web'; // no Node built-ins
 import { PostgresSpentTokenStore, migrationsFolder } from 'agent-tool-confirm/drizzle';
 import { CountersignModule, Countersigned, CountersignedCall } from 'agent-tool-confirm/nestjs';
 import { CountersignMcpModule, CountersignedTool } from 'agent-tool-confirm/mcp';
@@ -11,6 +12,7 @@ import { CountersignMcpModule, CountersignedTool } from 'agent-tool-confirm/mcp'
 
 - `preview(call, { audience })` signs `{ name, arguments }` into a short-lived token, optionally bound to one approver.
 - `inspect(token)` verifies without spending, for rendering the approval card.
+- `previewAsync` and `inspectAsync` do the same with any key, including the Web Crypto keys from `agent-tool-confirm/web` (`WebCryptoHmacKey`, `WebCryptoEd25519Signer`, `WebCryptoEd25519Verifier`), which sign asynchronously and produce the same tokens.
 - `confirm(token, { tool, audience })` verifies, spends and returns the signed call; `reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
 - `CountersignModule.forRoot({ countersign, audience })` takes a resolver that reads the approver from the request.
 - `@CountersignedTool()` replaces `@Tool()` from `@nestjs/mcp` on a destructive MCP tool: a call returns a preview token, and the `confirm` tool that `CountersignMcpModule.forRoot({ countersign, audience })` adds executes the signed call once.
