@@ -1,5 +1,5 @@
-// The playground runs the core through browser shims for node:crypto and Buffer. This bundles the
-// package exactly as the page does and checks the shared cross-language vectors against it.
+// The playground runs the package's `web` entry point in the browser, with Web Crypto keys. This
+// bundles it exactly as the page does and checks the shared cross-language vectors against it.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,10 +8,10 @@ import { build } from 'esbuild';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { browserBuildOptions } from '../playground/bundle.ts';
 
-type Core = typeof import('agent-tool-confirm');
+type Core = typeof import('agent-tool-confirm/web');
 
 interface Vectors {
-  keys: { hmac: { kid: string; secret: string } };
+  keys: { hmac: { kid: string; secret: string }; ed25519: { kid: string; publicKey: string; seed: string } };
   canonical: { input: unknown; output: string }[];
   sign: {
     name: string;
@@ -35,18 +35,16 @@ interface Vectors {
 const vectors = JSON.parse(
   readFileSync(new URL('../../spec/vectors.json', import.meta.url), 'utf8'),
 ) as Vectors;
-// The browser build signs with HMAC only; Ed25519 vectors stay with the Node and Python suites.
-const isEd25519 = (token: string) => decodeHeader(token).includes('"EdDSA"');
 let core: Core;
 
 beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'countersign-browser-'));
   const entry = join(dir, 'entry.ts');
-  writeFileSync(entry, "export * from 'agent-tool-confirm';\n");
+  writeFileSync(entry, "export * from 'agent-tool-confirm/web';\n");
   const outfile = join(dir, 'core.js');
   await build(browserBuildOptions(entry, outfile));
   const bundled = readFileSync(outfile, 'utf8');
-  expect(bundled).not.toMatch(/from\s*["']node:/);
+  expect(bundled).not.toMatch(/["']node:|\bBuffer\b/);
   core = (await import(pathToFileURL(outfile).href)) as Core;
 });
 
@@ -55,21 +53,33 @@ describe('browser bundle against the shared vectors', () => {
     expect(core.canonicalJson(input as never)).toBe(output);
   });
 
-  it.each(vectors.sign.filter((v) => v.key === 'hmac'))('signs $name byte for byte', (v) => {
+  it.each(vectors.sign)('signs $name byte for byte', async (v) => {
     const cs = new core.Countersign({
-      signer: new core.HmacKey(vectors.keys.hmac),
+      signer:
+        v.key === 'hmac'
+          ? new core.WebCryptoHmacKey(vectors.keys.hmac)
+          : new core.WebCryptoEd25519Signer({
+              kid: vectors.keys.ed25519.kid,
+              seed: vectors.keys.ed25519.seed,
+            }),
       store: new core.MemorySpentTokenStore(),
       now: () => v.iat,
       newTokenId: () => v.jti,
     });
     const options =
       v.audience === undefined ? { ttlSeconds: v.ttl } : { ttlSeconds: v.ttl, audience: v.audience };
-    expect(cs.preview(v.call, options).token).toBe(v.token);
+    expect((await cs.previewAsync(v.call, options)).token).toBe(v.token);
   });
 
-  it.each(vectors.verify.filter((v) => !isEd25519(v.token)))('verifies "$name"', async (v) => {
+  it.each(vectors.verify)('verifies "$name"', async (v) => {
     const cs = new core.Countersign({
-      signer: new core.HmacKey(vectors.keys.hmac),
+      signer: new core.WebCryptoHmacKey(vectors.keys.hmac),
+      verifiers: [
+        new core.WebCryptoEd25519Verifier({
+          kid: vectors.keys.ed25519.kid,
+          publicKey: vectors.keys.ed25519.publicKey,
+        }),
+      ],
       store: new core.MemorySpentTokenStore(),
       now: () => v.now,
     });
@@ -82,26 +92,11 @@ describe('browser bundle against the shared vectors', () => {
 
   it('refuses a replayed token', async () => {
     const cs = new core.Countersign({
-      signer: new core.HmacKey({ kid: 'k', secret: new Uint8Array(32).fill(7) }),
+      signer: new core.WebCryptoHmacKey({ kid: 'k', secret: new Uint8Array(32).fill(7) }),
       store: new core.MemorySpentTokenStore(),
     });
-    const { token } = cs.preview({ name: 'drop_table', arguments: { table: 'invoices' } });
+    const { token } = await cs.previewAsync({ name: 'drop_table', arguments: { table: 'invoices' } });
     await expect(cs.confirm(token)).resolves.toMatchObject({ call: { name: 'drop_table' } });
     await expect(cs.confirm(token)).rejects.toMatchObject({ code: 'spent' });
   });
-
-  it('says plainly that Ed25519 is not in the browser build', () => {
-    expect(() => new core.Ed25519Signer({ kid: 'e', seed: new Uint8Array(32) })).toThrow(
-      /not part of the playground build/,
-    );
-  });
 });
-
-function decodeHeader(token: string): string {
-  const body = token.split('.')[1] ?? '';
-  try {
-    return Buffer.from(body, 'base64url').toString('utf8');
-  } catch {
-    return '';
-  }
-}

@@ -1,6 +1,6 @@
 // The playground page: wires the form, the token, the approval card and the attacks to a
 // PlaygroundSession. All text from the visitor goes into the DOM as text, never as HTML.
-import type { ToolCall, VerifiedCall } from 'agent-tool-confirm';
+import type { ToolCall, VerifiedCall } from 'agent-tool-confirm/web';
 import { PRESETS, type Preset } from './presets.ts';
 import {
   EXPLANATIONS,
@@ -71,7 +71,7 @@ function readCall(): ToolCall | string {
   return { name: ui.tool.value.trim(), arguments: parsed as ToolCall['arguments'] };
 }
 
-function sign(): void {
+async function sign(): Promise<void> {
   ui.previewError.hidden = true;
   const call = readCall();
   const ttl = Number(ui.ttl.value);
@@ -86,7 +86,7 @@ function sign(): void {
     return;
   }
   const audience = ui.audience.value.trim();
-  const result = session.preview(call, audience ? { ttlSeconds: ttl, audience } : { ttlSeconds: ttl });
+  const result = await session.preview(call, audience ? { ttlSeconds: ttl, audience } : { ttlSeconds: ttl });
   if (!isPreview(result)) {
     showPreviewError(result.ok ? 'Unexpected result.' : `${result.code}: ${result.message}`);
     return;
@@ -97,7 +97,7 @@ function sign(): void {
   addEntry('info', `Signed ${result.call.name}`, [
     `Token ${shortJti(result.jti)}, valid for ${ttl} s${audience ? `, only for ${audience}` : ''}. Waiting for the human.`,
   ]);
-  renderToken();
+  await renderToken();
 }
 
 function showPreviewError(message: string): void {
@@ -108,12 +108,16 @@ function showPreviewError(message: string): void {
 // ---- 2. the token and 3. the card ----
 
 let shownValid: boolean | undefined;
+// Verifying is asynchronous: a render that finishes after a newer one has started is dropped.
+let renderGeneration = 0;
 
 /** Once a second: refresh the countdown, and redraw the card only when validity changes. */
-function tick(): void {
+async function tick(): Promise<void> {
+  const generation = renderGeneration;
   const token = ui.token.value.trim();
-  const outcome = token ? session.inspect(token) : undefined;
-  if (outcome?.ok !== shownValid) renderToken();
+  const outcome = token ? await session.inspect(token) : undefined;
+  if (generation !== renderGeneration) return;
+  if (outcome?.ok !== shownValid) await renderToken();
   else if (outcome?.ok) ui.tokenMeta.textContent = metaFor(token, outcome.verified);
 }
 
@@ -138,10 +142,12 @@ function renderPayload(token: string): void {
   }
 }
 
-function renderToken(): void {
+async function renderToken(): Promise<void> {
+  const generation = (renderGeneration += 1);
   const token = ui.token.value.trim();
+  const outcome = token ? await session.inspect(token) : undefined;
+  if (generation !== renderGeneration) return;
   renderPayload(token);
-  const outcome = token ? session.inspect(token) : undefined;
   shownValid = outcome?.ok;
   ui.card.replaceChildren();
   if (!outcome) {
@@ -184,7 +190,7 @@ async function decide(kind: 'approve' | 'reject'): Promise<void> {
   const outcome =
     kind === 'approve' ? await session.confirm(token, approver) : await session.reject(token, approver);
   report(kind === 'approve' ? 'Approve' : 'Reject', outcome, kind === 'approve');
-  renderToken();
+  await renderToken();
 }
 
 // ---- 4. attacks ----
@@ -212,7 +218,7 @@ async function attack(kind: 'tamper' | 'replay' | 'expire' | 'forge'): Promise<v
       break;
     }
     case 'expire': {
-      const verified = session.inspect(lastSigned.token);
+      const verified = await session.inspect(lastSigned.token);
       const left = verified.ok ? Math.ceil(verified.verified.expiresAt - session.now()) : 0;
       session.fastForward(Math.max(left, 0) + 1);
       report(
@@ -223,7 +229,7 @@ async function attack(kind: 'tamper' | 'replay' | 'expire' | 'forge'): Promise<v
       break;
     }
     case 'forge': {
-      const forged = session.forge(lastSigned.call, lastSigned.ttl);
+      const forged = await session.forge(lastSigned.call, lastSigned.ttl);
       report(
         `Signed the same call with another key under id ${session.kid}`,
         await session.confirm(forged, approver),
@@ -232,7 +238,7 @@ async function attack(kind: 'tamper' | 'replay' | 'expire' | 'forge'): Promise<v
       break;
     }
   }
-  renderToken();
+  await renderToken();
 }
 
 // ---- the log ----
@@ -289,21 +295,21 @@ for (const preset of PRESETS) {
   button.dataset['preset'] = preset.id;
   button.addEventListener('click', () => {
     choosePreset(preset);
-    sign();
+    void sign();
   });
   ui.presets.append(button);
 }
-el('preview').addEventListener('click', sign);
-ui.token.addEventListener('input', renderToken);
+el('preview').addEventListener('click', () => void sign());
+ui.token.addEventListener('input', () => void renderToken());
 el('approve').addEventListener('click', () => void decide('approve'));
 el('reject').addEventListener('click', () => void decide('reject'));
 for (const kind of ['tamper', 'replay', 'expire', 'forge'] as const) {
   el(kind).addEventListener('click', () => void attack(kind));
 }
 el('clear').addEventListener('click', () => ui.log.replaceChildren());
-setInterval(tick, 1000);
+setInterval(() => void tick(), 1000);
 
 const first = PRESETS[0];
 if (first) choosePreset(first);
-sign();
+await sign();
 document.body.dataset['ready'] = 'true';
