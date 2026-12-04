@@ -15,9 +15,12 @@ existing `preview` and `inspect` are synchronous and are used that way by caller
 
 ## Decision
 
-- The core (domain, application, in-memory store) uses only what every runtime has: base64url
-  and UTF-8 through `btoa`, `atob`, `TextEncoder` and `TextDecoder`, and token ids from
-  `crypto.getRandomValues`. Encoding is unchanged byte for byte; the shared vectors prove it.
+- The core (domain, application, in-memory store) imports nothing from Node. Token ids come from
+  `crypto.getRandomValues`. Base64url and UTF-8 go through a small codec: where the runtime has a
+  global `Buffer` (Node, Bun) it uses that, read off `globalThis` rather than imported, because
+  `TextEncoder` and `atob` are several times slower on strings this short and the sign and verify
+  times would have doubled on Node; elsewhere it uses `TextEncoder`, `atob` and a lookup table.
+  Tests check both paths against each other, and token bytes are unchanged.
 - Two new ports, `AsyncSigner` and `AsyncVerifier`, sit beside `Signer` and `Verifier`.
   `WebCryptoHmacKey`, `WebCryptoEd25519Signer` and `WebCryptoEd25519Verifier` implement them.
   Keys are imported lazily on first use, so constructors stay synchronous and still reject a
