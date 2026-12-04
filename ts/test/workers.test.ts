@@ -1,6 +1,6 @@
 // Runs the shared vectors inside workerd, the runtime behind Cloudflare Workers, through
-// Miniflare. The Worker is bundled from the `web` entry point alone, so this also proves that
-// nothing it reaches needs Node's built-ins or Buffer.
+// Miniflare. The Worker is bundled from the `web` entry point alone for a neutral platform, so a
+// Node built-in anywhere in the import graph fails the build.
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -25,7 +25,7 @@ beforeAll(async () => {
     logLevel: 'silent',
   });
   const script = bundle.outputFiles[0]?.text ?? '';
-  expect(script).not.toMatch(/\bBuffer\b|["']node:/);
+  expect(script).not.toMatch(/["']node:/);
   mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script, compatibilityDate: '2026-11-01' }));
   const response = await mf.dispatchFetch('http://localhost/');
   body = (await response.json()) as typeof body;

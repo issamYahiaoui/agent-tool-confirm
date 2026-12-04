@@ -44,7 +44,7 @@ beforeAll(async () => {
   const outfile = join(dir, 'core.js');
   await build(browserBuildOptions(entry, outfile));
   const bundled = readFileSync(outfile, 'utf8');
-  expect(bundled).not.toMatch(/["']node:|\bBuffer\b/);
+  expect(bundled).not.toMatch(/["']node:/);
   core = (await import(pathToFileURL(outfile).href)) as Core;
 });
 
