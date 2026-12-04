@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+### Features
+
+* **core:** sign with Web Crypto keys on Workers, Deno and browsers ([73da6e3](https://github.com/issamYahiaoui/agent-tool-confirm/commit/73da6e3face7f37a20d5a859a0f266fa8e360710))
+* **mcp:** accept Web Crypto keys in the MCP wrapper ([4c687a8](https://github.com/issamYahiaoui/agent-tool-confirm/commit/4c687a8cd2b274f41c2d312870f742075abcdfd7))
+
+### Bug Fixes
+
+* **site:** take the current shared stylesheet with its chip border and select arrow ([1ec30fc](https://github.com/issamYahiaoui/agent-tool-confirm/commit/1ec30fc0885779e7e731157340f36401381e6435))
+
+### Performance Improvements
+
+* **core:** encode base64url from a table of character pairs ([2546310](https://github.com/issamYahiaoui/agent-tool-confirm/commit/25463107daa4c550c051b9c377f9a3c08ac1c152))
+* **core:** use the runtime's own Buffer for base64url and UTF-8 when it has one ([04f6eab](https://github.com/issamYahiaoui/agent-tool-confirm/commit/04f6eabfd5eb6a6d3d48591a4c8017807f9f67f7))
+
 ## [0.6.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.5.1...v0.6.0) (2026-12-03)
 
 ### Features
