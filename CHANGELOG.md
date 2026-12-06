@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.7.0...v0.7.1) (2026-12-06)
+
+### Bug Fixes
+
+* **site:** check countersign.css for its own icon rule in the smoke test ([0004666](https://github.com/issamYahiaoui/agent-tool-confirm/commit/00046664a3efbea1a2a130508d2a58881a3507d8))
+
 ## [0.7.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 ### Features
