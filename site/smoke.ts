@@ -19,7 +19,7 @@ const checks: [string, (response: Response, body: string) => boolean][] = [
   ['/ink.css', (r, body) => r.ok && body.includes('--ink:')],
   ['/ink.js', (r, body) => r.ok && body.includes('window.ink')],
   ['/theme.js', (r, body) => r.ok && body.includes('theme')],
-  ['/countersign.css', (r, body) => r.ok && body.includes('var(--line-strong)')],
+  ['/countersign.css', (r, body) => r.ok && body.includes('.icon::before')],
   ['/fonts/dm-sans-400.woff2', (r) => r.ok && (r.headers.get('content-type') ?? '').includes('font/woff2')],
   ['/no-such-page', (r, body) => r.status === 404 && body.includes('Not found')],
   ['/version.txt', (r, body) => r.ok && (!version || body.trim() === version)],
