@@ -1,6 +1,6 @@
 # 0010. One monochrome style for every page
 
-Status: accepted · 2026-12-03
+Status: accepted · 2026-12-03, amended 2026-12-06
 
 ## Context
 
@@ -55,3 +55,10 @@ red from green.
   a dependency. The library packages are unchanged.
 - The example's Docker image copies `site/style/` so the web build can import the stylesheet and
   its fonts.
+
+## Amended 2026-12-06
+
+The shared stylesheet now has one violet accent (`--accent`, `--accent-hover`, `--on-accent`), used
+only on the primary button, the current nav item and the focus ring. Everything else stays black, white and
+grey, and states keep their shape and word. `site/test/palette.test.ts` allows the accent's four
+values and still fails on any other colour with a hue.
