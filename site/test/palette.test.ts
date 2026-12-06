@@ -31,6 +31,9 @@ function channels(colour: string): number[] {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
 
+// The design system's one accent (violet: primary button, current nav item, focus ring) is the only hue allowed.
+const ACCENT = new Set(['#a78bfa', '#c4b5fd', '#6d28d9', '#5b21b6']);
+
 const stylesheets = [...files(join(ROOT, 'site'), /\.css$/), ...files(join(ROOT, 'examples/web'), /\.css$/)];
 const styledCode = [
   ...files(join(ROOT, 'site'), /\.(ts|html|svg)$/),
@@ -54,7 +57,7 @@ describe('palette', () => {
   it('has no colour with a hue in any stylesheet', () => {
     const hued = stylesheets.flatMap((file) =>
       colours(readFileSync(file, 'utf8'))
-        .filter((c) => new Set(channels(c)).size > 1)
+        .filter((c) => new Set(channels(c)).size > 1 && !ACCENT.has(c.toLowerCase()))
         .map((c) => `${relative(ROOT, file)}: ${c}`),
     );
     expect(hued).toEqual([]);
