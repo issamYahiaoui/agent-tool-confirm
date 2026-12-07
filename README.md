@@ -91,6 +91,33 @@ preview = countersign.preview({"name": "refund_payment", "arguments": {"customer
 verified = await countersign.confirm(preview.token, tool="refund_payment")
 ```
 
+### Keys from configuration and rotation
+
+Put the keys in one environment variable, `COUNTERSIGN_KEYS`, as a JSON key ring. Exactly one key is `active`: it signs new tokens. The others are only accepted when verifying. Key material is unpadded base64url; an HMAC secret is at least 32 bytes, an Ed25519 key a raw 32-byte `seed` (to sign) or `publicKey` (to verify only). The same JSON works in both languages.
+
+```json
+[
+  { "kid": "2026-12", "alg": "HS256", "secret": "<new secret>", "active": true },
+  { "kid": "2026-11", "alg": "HS256", "secret": "<previous secret>" }
+]
+```
+
+```ts
+import { Countersign, keyRingFromEnv } from 'agent-tool-confirm'; // webKeyRingFromEnv(env) on Workers
+const countersign = new Countersign({ ...keyRingFromEnv(), store });
+```
+
+```python
+from agent_tool_confirm import Countersign, KeyRing
+
+keys = KeyRing.from_env()
+countersign = Countersign(signer=keys.signer, verifiers=keys.verifiers, store=store)
+```
+
+To rotate: deploy with the new key added as `active` and the old one kept; wait at least the token TTL (300 seconds by default) so every pending approval is either used or expired; deploy again without the old key. Tokens signed with a removed key are refused as `unknown_key`. A ring that does not parse, has no active key or two, repeats a key id, or holds a secret that is too short fails at startup with the key id and without the key material. ([ADR 0012](docs/adr/0012-key-ring-config.md))
+
+### HTTP integrations
+
 NestJS guard and FastAPI dependency: the handler receives the verified call and never reads tool arguments from the request.
 
 ```ts
@@ -176,20 +203,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1079 lines | 733 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1065 lines, 156 tests | 545 lines, 102 tests | `scc`; Vitest and pytest reports |
+| Library source | 1238 lines | 860 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1223 lines, 176 tests | 645 lines, 126 tests | `scc`; Vitest and pytest reports |
 | Example app | 1939 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 98.51% | 97.54% | V8 coverage; coverage.py |
-| Test suite wall time | 3.51 s | 5 s | whole suite incl. PGlite / SQLite stores |
+| Line coverage | 97.95% | 97.93% | V8 coverage; coverage.py |
+| Test suite wall time | 3.33 s | 5.38 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 32.4 KB packed | 19.0 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 36.6 KB packed | 21.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `7eda2fa`, 2026-12-04. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `54505cf`, 2026-12-07. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -241,6 +268,7 @@ What it does not do:
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
 - **Schema validation, platform crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto` or Web Crypto, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Web Crypto beside `node:crypto`, not instead of it.** The core imports nothing from Node and uses a native `Buffer` only when the runtime has one; Web Crypto keys add `previewAsync` and `inspectAsync` and leave the sync `preview` and `inspect` as they were, so existing callers change nothing. ([ADR 0011](docs/adr/0011-web-crypto-keys.md))
+- **Keys from one JSON variable, the same in both languages.** One active signing key, older keys verify only; validated with Zod and Pydantic, and built by the existing key classes so `Countersign` itself is unchanged. ([ADR 0012](docs/adr/0012-key-ring-config.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
 - **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
@@ -281,7 +309,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: key rings loaded from configuration, property-based tests for canonical JSON, and a Redis spent-token store.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: property-based tests for canonical JSON, a Redis spent-token store, and a real model in the example agent, off by default.
 
 ## License
 

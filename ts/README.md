@@ -13,6 +13,7 @@ import { CountersignMcpModule, CountersignedTool } from 'agent-tool-confirm/mcp'
 - `preview(call, { audience })` signs `{ name, arguments }` into a short-lived token, optionally bound to one approver.
 - `inspect(token)` verifies without spending, for rendering the approval card.
 - `previewAsync` and `inspectAsync` do the same with any key, including the Web Crypto keys from `agent-tool-confirm/web` (`WebCryptoHmacKey`, `WebCryptoEd25519Signer`, `WebCryptoEd25519Verifier`), which sign asynchronously and produce the same tokens.
+- `keyRingFromEnv()` builds `{ signer, verifiers }` from the JSON key ring in `COUNTERSIGN_KEYS`, for `new Countersign({ ...ring, store })`; `webKeyRingFromEnv(env)` does the same with Web Crypto keys, and `parseKeyRing(json)` only validates.
 - `confirm(token, { tool, audience })` verifies, spends and returns the signed call; `reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
 - `CountersignModule.forRoot({ countersign, audience })` takes a resolver that reads the approver from the request.
 - `@CountersignedTool()` replaces `@Tool()` from `@nestjs/mcp` on a destructive MCP tool: a call returns a preview token, and the `confirm` tool that `CountersignMcpModule.forRoot({ countersign, audience })` adds executes the signed call once.
