@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.7.2...v0.8.0) (2026-12-07)
+
+### Features
+
+* **core:** load signing and verifying keys from a JSON key ring ([99e85bc](https://github.com/issamYahiaoui/agent-tool-confirm/commit/99e85bcb84a67f85802830088de3990638a488ee))
+* **python:** load keys from a JSON key ring with KeyRing.from_env ([d7f491f](https://github.com/issamYahiaoui/agent-tool-confirm/commit/d7f491f755b89c1765c8d8591317682f5392646d))
+
 ## [0.7.2](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.7.1...v0.7.2) (2026-12-06)
 
 ### Bug Fixes
