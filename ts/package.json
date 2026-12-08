@@ -46,7 +46,8 @@
     "coverage": "vitest run --coverage",
     "vectors": "node scripts/gen-vectors.ts",
     "bench": "node scripts/bench.ts",
-    "migrate:generate": "drizzle-kit generate"
+    "migrate:generate": "drizzle-kit generate",
+    "canonical-cases": "node scripts/gen-canonical-cases.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
@@ -96,6 +97,7 @@
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",
     "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
     "miniflare": "5.20261129.0-beta",
     "pg": "^8.23.1",
     "reflect-metadata": "0.2.2",
