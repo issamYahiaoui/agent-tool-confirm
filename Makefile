@@ -1,4 +1,4 @@
-.PHONY: install dev obs obs-check build test lint typecheck vectors stats stats-check bench demo e2e playground playground-e2e
+.PHONY: install dev obs obs-check build test lint typecheck vectors canonical-cases stats stats-check bench demo e2e playground playground-e2e
 
 install:
 	pnpm install --frozen-lockfile
@@ -30,7 +30,7 @@ typecheck: build
 	cd python && uv run pyright
 	cd examples/fastapi-backend && uv run pyright
 
-test: build
+test: build canonical-cases
 	pnpm test
 	cd python && uv run pytest
 	cd examples/fastapi-backend && uv run pytest
@@ -38,6 +38,11 @@ test: build
 ## Regenerate the cross-language vectors (both suites must still pass)
 vectors:
 	pnpm --filter agent-tool-confirm vectors
+
+## Fresh random JSON values with their canonical bytes from TypeScript; pytest checks Python agrees.
+## Reproduce a failure with CANONICAL_SEED=<seed> make canonical-cases
+canonical-cases:
+	pnpm --filter agent-tool-confirm canonical-cases
 
 ## "By the numbers": measure, then render the README table
 stats:

@@ -20,3 +20,4 @@ playwright-report/
 site/public/
 .tmp/
 examples/web/next-env.d.ts
+spec/generated/
