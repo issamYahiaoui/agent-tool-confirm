@@ -237,7 +237,7 @@ sequenceDiagram
   S->>S: execute the call stored in the token
 ```
 
-A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers.
+A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers. On top of the fixed vectors, every test run draws 10,000 fresh random JSON values with [fast-check](https://fast-check.dev/): strings across the whole Unicode range, keys that sort differently in UTF-16 than by code point, numbers of every magnitude and nesting up to the 32-level limit. The TypeScript package writes them with their canonical bytes, and the Python suite must produce the same bytes for each one. A failure prints the seed; `CANONICAL_SEED=<seed> make canonical-cases` reproduces it ([ADR 0013](docs/adr/0013-generated-canonical-json-cases.md)).
 
 The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, or Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)). There is no session and no pending-approval table: the token is the pending approval.
 
@@ -305,11 +305,11 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Development
 
-`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, and `make vectors` regenerates the cross-language vectors. Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
+`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, `make vectors` regenerates the cross-language vectors, and `make canonical-cases` draws new random values for the cross-language canonical JSON check (`make test` does this first). Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: property-based tests for canonical JSON, a Redis spent-token store, and a real model in the example agent, off by default.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a Redis spent-token store, a real model in the example agent (off by default), and a synchronous Python API.
 
 ## License
 
