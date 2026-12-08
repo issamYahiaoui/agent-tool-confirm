@@ -79,6 +79,8 @@ function tsTests(): Stats['tests']['ts'] {
 
 function pyTests(): Stats['tests']['py'] {
   const dir = mkdtempSync(join(tmpdir(), 'stats-'));
+  // The suite checks Python against random values the TypeScript package writes first.
+  run('pnpm', ['--filter', 'agent-tool-confirm', 'canonical-cases']);
   const [, wall] = timed(() =>
     run(
       'uv',
