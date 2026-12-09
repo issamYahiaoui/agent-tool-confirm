@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+### Features
+
+* add a Redis spent-token store to the Python package ([4d37690](https://github.com/issamYahiaoui/agent-tool-confirm/commit/4d3769095be098ad3187e31d7f3fe4c9cc3c65bc))
+* add a Redis spent-token store to the TypeScript package ([172014e](https://github.com/issamYahiaoui/agent-tool-confirm/commit/172014efbbe7695ec5b1671892d69ecce9699e26))
+
 ## [0.8.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.7.2...v0.8.0) (2026-12-07)
 
 ### Features
