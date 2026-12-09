@@ -11,6 +11,7 @@ dependencies = ["pydantic>=2.14,<3"]
 ed25519 = ["cryptography>=46"]
 postgres = ["sqlalchemy[asyncio]>=2.1,<2.2", "psycopg[binary]>=3.3"]
 fastapi = ["fastapi>=0.165"]
+redis = ["redis>=5"]
 mcp = [
     "fastmcp>=4.2.6,<5",
     "jsonschema>=4.20",
