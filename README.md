@@ -43,7 +43,7 @@ import { Countersign, HmacKey, MemorySpentTokenStore } from 'agent-tool-confirm'
 
 const countersign = new Countersign({
   signer: new HmacKey({ kid: 'k1', secret: process.env.COUNTERSIGN_SECRET! }), // base64url, >= 32 bytes
-  store: new MemorySpentTokenStore(), // or PostgresSpentTokenStore from 'agent-tool-confirm/drizzle'
+  store: new MemorySpentTokenStore(), // or a Postgres or Redis store, see below
 });
 
 // 1. The model proposed a call. Sign it and show the human the preview.
@@ -115,6 +115,35 @@ countersign = Countersign(signer=keys.signer, verifiers=keys.verifiers, store=st
 ```
 
 To rotate: deploy with the new key added as `active` and the old one kept; wait at least the token TTL (300 seconds by default) so every pending approval is either used or expired; deploy again without the old key. Tokens signed with a removed key are refused as `unknown_key`. A ring that does not parse, has no active key or two, repeats a key id, or holds a secret that is too short fails at startup with the key id and without the key material. ([ADR 0012](docs/adr/0012-key-ring-config.md))
+
+### Spent-token stores
+
+`confirm` needs one shared store once more than one process confirms tokens. Pick the one your stack already runs:
+
+| Store | Import | One confirm costs | Expired records |
+|---|---|---|---|
+| Memory | `MemorySpentTokenStore` from the main package | a map lookup | `purgeExpired(now)` |
+| Postgres | `PostgresSpentTokenStore` from `agent-tool-confirm/drizzle`, `SqlSpentTokenStore` from `agent_tool_confirm.sql` | one `INSERT … ON CONFLICT DO NOTHING` | `purgeExpired(now)` |
+| Redis or Valkey | `RedisSpentTokenStore` from `agent-tool-confirm/redis`, and from `agent_tool_confirm.redis` | one `SET <prefix><jti> 1 NX EXAT <exp>` | Redis deletes them itself |
+
+```ts
+import { createClient } from 'redis'; // node-redis 5 or later; the package itself depends on no client
+import { RedisSpentTokenStore } from 'agent-tool-confirm/redis';
+
+const redis = await createClient({ url: process.env.REDIS_URL }).connect();
+const store = new RedisSpentTokenStore(redis); // keys are countersign:spent:<jti>; change with { keyPrefix }
+```
+
+The store calls a single method, `set(key, value, { condition: 'NX', expiration: { type: 'EXAT', value } })`, and treats `'OK'` as the first use. A node-redis client or cluster fits as is; for ioredis pass `{ set: (key, value, o) => redis.set(key, value, 'EXAT', o.expiration.value, 'NX') }`.
+
+```python
+from redis.asyncio import Redis
+from agent_tool_confirm.redis import RedisSpentTokenStore  # extra: redis
+
+store = RedisSpentTokenStore(Redis.from_url(os.environ["REDIS_URL"]))
+```
+
+Both languages use the same key prefix, so a TypeScript and a Python service can share one Redis the way they share one Postgres table. Redis removes a key at the token's expiry plus `leewaySeconds`, measured on the Redis server's clock: keep it in sync with the application servers, or raise the leeway by the drift you expect. With persistence off, a Redis restart forgets which unexpired tokens were spent. ([ADR 0014](docs/adr/0014-redis-store.md))
 
 ### HTTP integrations
 
@@ -203,20 +232,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1238 lines | 860 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1273 lines, 179 tests | 671 lines, 127 tests | `scc`; Vitest and pytest reports |
+| Library source | 1270 lines | 874 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1370 lines, 187 tests | 760 lines, 135 tests | `scc`; Vitest and pytest reports |
 | Example app | 1939 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 97.95% | 97.93% | V8 coverage; coverage.py |
-| Test suite wall time | 3.37 s | 4.57 s | whole suite incl. PGlite / SQLite stores |
+| Line coverage | 97.98% | 97.98% | V8 coverage; coverage.py |
+| Test suite wall time | 3.74 s | 5.33 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 36.6 KB packed | 21.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 38.3 KB packed | 22.7 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `07d19e5`, 2026-12-08. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `e8870ad`, 2026-12-09. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -239,14 +268,14 @@ sequenceDiagram
 
 A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers. On top of the fixed vectors, every test run draws 10,000 fresh random JSON values with [fast-check](https://fast-check.dev/): strings across the whole Unicode range, keys that sort differently in UTF-16 than by code point, numbers of every magnitude and nesting up to the 32-level limit. The TypeScript package writes them with their canonical bytes, and the Python suite must produce the same bytes for each one. A failure prints the seed; `CANONICAL_SEED=<seed> make canonical-cases` reproduces it ([ADR 0013](docs/adr/0013-generated-canonical-json-cases.md)).
 
-The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, or Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)). There is no session and no pending-approval table: the token is the pending approval.
+The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)), or Redis with one `SET NX` per confirm. There is no session and no pending-approval table: the token is the pending approval.
 
 ## Threat model
 
 What it prevents:
 
 - **Argument swap.** Between preview and execution the model, a prompt injection, or a tampered client changes `amountCents` or `customerId`. The server executes only what is inside the signed token, so any change fails as `bad_signature`.
-- **Replay.** The same approval used twice, by a retrying agent or a copied request. The first `confirm` (or `reject`) spends the token id atomically; every later use fails as `spent`, across processes when the store is Postgres.
+- **Replay.** The same approval used twice, by a retrying agent or a copied request. The first `confirm` (or `reject`) spends the token id atomically; every later use fails as `spent`, across processes when the store is Postgres or Redis.
 - **Stale approval.** A token approved hours later, after the context changed. Tokens expire (default 5 minutes).
 - **Approval reuse across tools.** A token for `refund_payment` sent to the `delete_customer` endpoint. Passing `tool` to `confirm` (the integrations do) refuses it as `wrong_tool` without spending it.
 - **A leaked or forwarded token.** A token copied from a log, a transcript or another user's screen. Bind it to its approver with `audience` at preview; `confirm` from anyone else fails as `wrong_audience` without spending it.
@@ -259,13 +288,14 @@ What it does not do:
 - **It does not protect the key.** Anyone with the HMAC secret can mint tokens. Keep it server-side; use Ed25519 if some services should verify without being able to sign.
 - **It does not hide arguments.** The payload is signed, not encrypted. Do not put secrets in tool arguments.
 - **It does not make execution exactly-once.** A token is spent before the tool runs. If the tool then fails, the approval is used up and the agent must ask again; make tools idempotent where retries matter.
-- **The in-memory store only covers one process.** Behind a load balancer, use the Postgres store.
+- **The in-memory store only covers one process.** Behind a load balancer, use the Postgres or Redis store.
 - **It does not make an MCP host ask the user.** The `confirm` tool is a tool like any other. If the host lets the model call destructive tools without a prompt, the model can confirm its own preview.
 
 ## Design decisions and tradeoffs
 
 - **Own token format, not JWT.** Seven fixed fields and one optional, an algorithm bound to the key id, and canonical JSON so two languages sign identical bytes. A JWT library would add a dependency and the `alg` header problem without adding anything needed here. ([ADR 0001](docs/adr/0001-token-format.md))
 - **Single use through one atomic insert.** `INSERT … ON CONFLICT DO NOTHING` (Drizzle) or a primary-key violation (SQLAlchemy) decides the winner; no locks, no read-then-write. ([ADR 0002](docs/adr/0002-spent-token-store.md))
+- **Redis through one `SET NX EXAT`, with no client dependency.** The first `SET` wins and Redis expires the key at the token's expiry, so nothing needs purging. The TypeScript store takes any object with node-redis's `set` signature rather than importing a client. ([ADR 0014](docs/adr/0014-redis-store.md))
 - **Schema validation, platform crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto` or Web Crypto, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Web Crypto beside `node:crypto`, not instead of it.** The core imports nothing from Node and uses a native `Buffer` only when the runtime has one; Web Crypto keys add `previewAsync` and `inspectAsync` and leave the sync `preview` and `inspect` as they were, so existing callers change nothing. ([ADR 0011](docs/adr/0011-web-crypto-keys.md))
 - **Keys from one JSON variable, the same in both languages.** One active signing key, older keys verify only; validated with Zod and Pydantic, and built by the existing key classes so `Countersign` itself is unchanged. ([ADR 0012](docs/adr/0012-key-ring-config.md))

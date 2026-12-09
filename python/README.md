@@ -5,6 +5,7 @@
 ```python
 from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore
 from agent_tool_confirm.sql import SqlSpentTokenStore  # extra: postgres
+from agent_tool_confirm.redis import RedisSpentTokenStore  # extra: redis
 from agent_tool_confirm.ed25519 import Ed25519Signer  # extra: ed25519
 from agent_tool_confirm.fastapi import countersigned  # extra: fastapi
 from agent_tool_confirm.mcp import countersigned_tool_options, install_countersign  # extra: mcp
@@ -14,6 +15,7 @@ from agent_tool_confirm.mcp import countersigned_tool_options, install_countersi
 - `inspect(token)` verifies without spending, for rendering the approval card.
 - `KeyRing.from_env()` builds `signer` and `verifiers` from the JSON key ring in `COUNTERSIGN_KEYS` (same format as the TypeScript package), for key rotation without code changes.
 - `await confirm(token, tool=..., audience=...)` verifies, spends and returns the signed call; `await reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
+- `RedisSpentTokenStore(redis.asyncio.Redis(...), key_prefix=...)` spends a token with one `SET NX EXAT`; Redis drops the key when the token expires. Same keys as the TypeScript store.
 - `countersigned(countersign, tool=..., audience=current_user_id)` takes a FastAPI dependency that resolves the approver.
 - `install_countersign(mcp, countersign, audience=...)` adds a preview gate and a `confirm` tool to a FastMCP server; `@mcp.tool(**countersigned_tool_options(...))` marks a destructive tool, so a call returns a preview token and only `confirm` executes the signed call, once.
 
