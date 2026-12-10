@@ -34,6 +34,17 @@ one secret and one spent-token table, so a token minted by one is confirmed, onc
 
 `docker compose --profile obs up --build` (or `make obs`) adds [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) and opens Grafana on http://localhost:3300 with the [approvals dashboard](ops/grafana/countersign.json): confirms and refusals by error code for both backends, tool execution time p50 and p95, and the latest `execute_tool` traces. Without the profile the backends export nothing. Arguments are never recorded. Details in [ADR 0006](docs/adr/0006-example-telemetry.md).
 
+### A model as the agent
+
+By default the backends propose calls with a scripted agent: no key, no network, no tokens. To let a model choose the tool and its arguments instead, point both at any OpenAI-compatible Chat Completions API:
+
+```bash
+AGENT_MODE=openai AGENT_BASE_URL=https://api.openai.com/v1 AGENT_API_KEY=sk-... AGENT_MODEL=gpt-4.1-mini \
+  docker compose up --build
+```
+
+The model's tool call is validated against the same schemas that check it at preview and at execution: an unknown tool, arguments that are not JSON or do not match, or a provider error answer `502 agent_failed`, and nothing is signed. Model requests are capped per backend process (`AGENT_MAX_REQUESTS_PER_MINUTE`, default 10; above it `/proposals` answers `429 rate_limited`). Each request is a `chat {model}` span with token usage; prompts and completions are not recorded. The customers' names and ids are sent to the provider you configure. Details in [ADR 0015](docs/adr/0015-model-agent.md).
+
 ## Use it
 
 TypeScript (Node 22, one runtime dependency):
@@ -234,9 +245,9 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 |---|---|---|---|
 | Library source | 1270 lines | 874 lines | `scc` code lines in `ts/src`, `python/src` |
 | Tests | 1370 lines, 187 tests | 760 lines, 135 tests | `scc`; Vitest and pytest reports |
-| Example app | 1939 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
+| Example app | 2089 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 97.98% | 97.98% | V8 coverage; coverage.py |
-| Test suite wall time | 3.74 s | 5.33 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.01 s | 4.62 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
 | Package size | 38.3 KB packed | 22.7 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
@@ -245,7 +256,7 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `e8870ad`, 2026-12-09. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `eb9fffb`, 2026-12-10. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -304,6 +315,7 @@ What it does not do:
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
 - **The playground is the package, not a rewrite.** The page bundles the package's `web` entry point with no shims, keeps all state in the page, and makes no requests. The shared vectors run through that bundle in CI. ([ADR 0009](docs/adr/0009-browser-playground.md))
 - **Every page looks the same and does not rely on colour.** The site, the playground and the example share one set of black, white and grey tokens plus one violet accent on the primary button, the current nav item and the focus ring, dark by default, with states shown as a shape and a word. A test fails on any other colour with a hue. ([ADR 0010](docs/adr/0010-monochrome-pages.md))
+- **A model in the example only when asked for.** The scripted agent is the default; a second adapter behind the same port calls any OpenAI-compatible Chat Completions API with plain `fetch` or `httpx2`, generates its tool definitions from the argument schemas, validates the answer before anything is signed, and is rate limited per process. ([ADR 0015](docs/adr/0015-model-agent.md))
 - **No telemetry in the library; the example shows where it goes.** The library has no I/O besides the store. The example backends wrap each approved execution in an `execute_tool {tool}` span (GenAI semantic conventions v0.1.0) and count decisions by outcome, refusals included by error code. ([ADR 0005](docs/adr/0005-observability-scope.md), [ADR 0006](docs/adr/0006-example-telemetry.md))
 
 ## When not to use this
@@ -339,7 +351,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a Redis spent-token store, a real model in the example agent (off by default), and a synchronous Python API.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a synchronous Python API, an Alembic migration for the shared table, and an API reference on the site.
 
 ## License
 
