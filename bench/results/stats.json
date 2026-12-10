@@ -1,12 +1,12 @@
 {
-  "commit": "eb9fffb",
+  "commit": "7b8c5ae",
   "date": "2026-12-10",
   "loc": {
     "tsSource": 1270,
     "pySource": 874,
     "tsTests": 1370,
     "pyTests": 760,
-    "examples": 2089
+    "examples": 2955
   },
   "tests": {
     "ts": {
@@ -17,7 +17,7 @@
     "py": {
       "count": 135,
       "coveragePct": 97.98,
-      "wallSeconds": 4.62
+      "wallSeconds": 4.22
     }
   },
   "deps": {
