@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.9.0...v0.10.0) (2026-12-10)
+
+### Features
+
+* **example:** let a model propose the calls in the FastAPI backend ([679165c](https://github.com/issamYahiaoui/agent-tool-confirm/commit/679165c30696608be94b02c0128ab93ead78bda4))
+* **example:** let a model propose the calls in the NestJS backend ([61739f0](https://github.com/issamYahiaoui/agent-tool-confirm/commit/61739f00318cf6ec884db8a530cfb2c8f6d3244c))
+
 ## [0.9.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 ### Features

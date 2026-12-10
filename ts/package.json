@@ -1,6 +1,6 @@
 {
   "name": "agent-tool-confirm",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Human approval for destructive agent tool calls: the model cannot change the arguments between preview and execution.",
   "license": "MIT",
   "type": "module",
