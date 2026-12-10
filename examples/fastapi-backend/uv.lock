@@ -257,6 +257,7 @@ version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "agent-tool-confirm", extra = ["fastapi", "postgres"] },
+    { name = "httpx2" },
     { name = "opentelemetry-api" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-instrumentation-fastapi" },
@@ -268,7 +269,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "aiosqlite" },
-    { name = "httpx2" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -278,6 +278,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "agent-tool-confirm", extras = ["fastapi", "postgres"], editable = "../../python" },
+    { name = "httpx2", specifier = ">=2.17" },
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.2" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.66b2" },
@@ -289,7 +290,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "aiosqlite", specifier = ">=0.22" },
-    { name = "httpx2", specifier = ">=2.17" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-asyncio", specifier = ">=1.5" },

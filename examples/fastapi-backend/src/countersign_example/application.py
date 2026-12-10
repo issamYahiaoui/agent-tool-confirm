@@ -17,6 +17,14 @@ class UnsupportedToolError(Exception):
     """The call names a tool this service does not execute, or its arguments are invalid."""
 
 
+class AgentRateLimitedError(Exception):
+    """The agent is asked too often; the caller should wait and try again."""
+
+
+class AgentFailedError(Exception):
+    """The model provider failed, timed out, or answered with something that is not a valid tool call."""
+
+
 def _validate(call: ToolCall) -> None:
     schema = TOOL_ARGUMENTS.get(call.name)
     if schema is None:
@@ -41,7 +49,7 @@ class ApprovalsService:
         self._telemetry = telemetry
 
     async def propose(self) -> Preview:
-        call = self._agent.propose_next(await self._customers.list())
+        call = await self._agent.propose_next(await self._customers.list())
         if call is None:
             raise NothingToProposeError("no customers left; reset the demo")
         _validate(call)
