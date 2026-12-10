@@ -21,7 +21,7 @@ export class ApprovalsService {
   ) {}
 
   async propose(): Promise<Preview> {
-    const call = this.agent.proposeNext(await this.customers.list());
+    const call = await this.agent.proposeNext(await this.customers.list());
     if (!call) throw new NothingToProposeError('no customers left; reset the demo');
     validateArguments(call);
     return this.countersign.preview(call);
