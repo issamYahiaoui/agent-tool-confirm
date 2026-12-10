@@ -10,9 +10,12 @@ from .domain import Customer
 
 
 class AgentPort(Protocol):
-    """Whatever decides which tool to call: an LLM in production, a script in the demo."""
+    """Whatever decides which tool to call: a script by default, or a model behind an OpenAI-compatible API.
 
-    def propose_next(self, customers: list[Customer]) -> ToolCall | None: ...
+    Raises `AgentRateLimitedError` or `AgentFailedError`.
+    """
+
+    async def propose_next(self, customers: list[Customer]) -> ToolCall | None: ...
     def reset(self) -> None: ...
 
 

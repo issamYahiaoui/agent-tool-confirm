@@ -15,7 +15,11 @@ export class ScriptedAgent extends AgentPort {
     this.#turn = 0;
   }
 
-  proposeNext(customers: readonly Customer[]): ToolCall | undefined {
+  proposeNext(customers: readonly Customer[]): Promise<ToolCall | undefined> {
+    return Promise.resolve(this.#next(customers));
+  }
+
+  #next(customers: readonly Customer[]): ToolCall | undefined {
     const [target] = customers;
     if (!target) return undefined;
     this.#turn += 1;

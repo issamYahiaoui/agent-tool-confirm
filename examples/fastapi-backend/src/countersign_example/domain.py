@@ -24,17 +24,26 @@ SEED_CUSTOMERS: tuple[Customer, ...] = (
 _CUSTOMER_ID = r"^cus_\d+$"
 
 
+_CUSTOMER_ID_HELP = "Id of the customer, as listed, for example cus_1001."
+
+
 class DeleteCustomerArgs(BaseModel):
+    """Delete a customer and all their data. Cannot be undone."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    customer_id: str = Field(alias="customerId", pattern=_CUSTOMER_ID)
+    customer_id: str = Field(alias="customerId", pattern=_CUSTOMER_ID, description=_CUSTOMER_ID_HELP)
 
 
 class RefundPaymentArgs(BaseModel):
+    """Refund part of a payment to a customer. Money leaves the shop."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    customer_id: str = Field(alias="customerId", pattern=_CUSTOMER_ID)
-    amount_cents: int = Field(alias="amountCents", gt=0, le=100_000)
+    customer_id: str = Field(alias="customerId", pattern=_CUSTOMER_ID, description=_CUSTOMER_ID_HELP)
+    amount_cents: int = Field(
+        alias="amountCents", gt=0, le=100_000, description="Amount to refund, in euro cents."
+    )
 
 
 type ToolName = Literal["delete_customer", "refund_payment"]

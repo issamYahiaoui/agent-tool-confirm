@@ -1,0 +1,46 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "delete_customer",
+      "description": "Delete a customer and all their data. Cannot be undone.",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "description": "Id of the customer, as listed, for example cus_1001.",
+            "pattern": "^cus_\\d+$",
+            "type": "string"
+          }
+        },
+        "required": ["customerId"],
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "refund_payment",
+      "description": "Refund part of a payment to a customer. Money leaves the shop.",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "description": "Id of the customer, as listed, for example cus_1001.",
+            "pattern": "^cus_\\d+$",
+            "type": "string"
+          },
+          "amountCents": {
+            "description": "Amount to refund, in euro cents.",
+            "exclusiveMinimum": 0,
+            "maximum": 100000,
+            "type": "integer"
+          }
+        },
+        "required": ["customerId", "amountCents"],
+        "type": "object"
+      }
+    }
+  }
+]

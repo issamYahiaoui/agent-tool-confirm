@@ -9,6 +9,12 @@ x-countersign-env: &countersign-env
   COUNTERSIGN_KID: demo-1
   DATABASE_URL: postgres://countersign:countersign@postgres:5432/countersign
   OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+  # The scripted agent unless AGENT_MODE=openai is set in the shell or .env (see README).
+  AGENT_MODE: ${AGENT_MODE:-scripted}
+  AGENT_BASE_URL: ${AGENT_BASE_URL:-}
+  AGENT_API_KEY: ${AGENT_API_KEY:-}
+  AGENT_MODEL: ${AGENT_MODEL:-}
+  AGENT_MAX_REQUESTS_PER_MINUTE: ${AGENT_MAX_REQUESTS_PER_MINUTE:-10}
 
 services:
   postgres:

@@ -1,9 +1,12 @@
 import type { ToolCall } from 'agent-tool-confirm';
 import type { Customer } from '../domain/customer.ts';
 
-/** Whatever decides which tool to call: an LLM in production, a script in the demo. */
+/**
+ * Whatever decides which tool to call: a script by default, or a model behind an
+ * OpenAI-compatible API. Throws `AgentRateLimitedError` or `AgentFailedError`.
+ */
 export abstract class AgentPort {
-  abstract proposeNext(customers: readonly Customer[]): ToolCall | undefined;
+  abstract proposeNext(customers: readonly Customer[]): Promise<ToolCall | undefined>;
   abstract reset(): void;
 }
 

@@ -4,15 +4,23 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, cast
 
+import httpx2 as httpx
 from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore, SpentTokenStore, VerifiedCall
 from agent_tool_confirm.fastapi import HTTP_STATUS_BY_CODE, countersigned
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
 from .adapters import MemoryCustomerRepository, ScriptedAgent
-from .application import ApprovalsService, NothingToProposeError, UnsupportedToolError
+from .application import (
+    AgentFailedError,
+    AgentRateLimitedError,
+    ApprovalsService,
+    NothingToProposeError,
+    UnsupportedToolError,
+)
 from .config import Settings
-from .ports import ApprovalTelemetry
+from .model_agent import OpenAiCompatibleAgent
+from .ports import AgentPort, ApprovalTelemetry
 from .telemetry import OtelApprovalTelemetry
 
 BACKEND = "fastapi"
@@ -42,11 +50,26 @@ def _refusal_code(detail: Any) -> str | None:
     return code if isinstance(code, str) and code in HTTP_STATUS_BY_CODE else None
 
 
+def _agent(settings: Settings, transport: httpx.AsyncBaseTransport | None) -> AgentPort:
+    """The scripted agent unless a model is configured: no key, no network and no tokens by default."""
+    if settings.agent_mode != "openai" or settings.agent_base_url is None or settings.agent_model is None:
+        return ScriptedAgent()
+    return OpenAiCompatibleAgent(
+        base_url=str(settings.agent_base_url),
+        model=settings.agent_model,
+        api_key=settings.agent_api_key,
+        max_requests_per_minute=settings.agent_max_requests_per_minute,
+        timeout_ms=settings.agent_timeout_ms,
+        transport=transport,
+    )
+
+
 def create_app(
     settings: Settings,
     store: SpentTokenStore | None = None,
     now: Any = None,
     telemetry: ApprovalTelemetry | None = None,
+    agent_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     holder: dict[str, SpentTokenStore] = {}
 
@@ -77,7 +100,10 @@ def create_app(
         **extra,
     )
     service = ApprovalsService(
-        countersign, ScriptedAgent(), MemoryCustomerRepository(), telemetry or OtelApprovalTelemetry()
+        countersign,
+        _agent(settings, agent_transport),
+        MemoryCustomerRepository(),
+        telemetry or OtelApprovalTelemetry(),
     )
     app = FastAPI(title="Countersign FastAPI example", lifespan=lifespan)
 
@@ -96,6 +122,14 @@ def create_app(
     @app.exception_handler(UnsupportedToolError)
     async def unsupported(_: Request, exc: UnsupportedToolError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return JSONResponse({"error": "unsupported_tool", "message": str(exc)}, status_code=422)
+
+    @app.exception_handler(AgentRateLimitedError)
+    async def rate_limited(_: Request, exc: AgentRateLimitedError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        return JSONResponse({"error": "rate_limited", "message": str(exc)}, status_code=429)
+
+    @app.exception_handler(AgentFailedError)
+    async def agent_failed(_: Request, exc: AgentFailedError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        return JSONResponse({"error": "agent_failed", "message": str(exc)}, status_code=502)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
