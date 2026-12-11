@@ -39,3 +39,19 @@ class SpentTokenStore(Protocol):
     async def purge_expired(self, now: int) -> int:
         """Delete records that expired before `now` (Unix seconds). Returns how many were removed."""
         ...
+
+
+class SyncSpentTokenStore(Protocol):
+    """The blocking twin of `SpentTokenStore`, for `SyncCountersign`.
+
+    `mark_spent` must be atomic across threads and processes: two concurrent calls with the
+    same id must not both return True.
+    """
+
+    def mark_spent(self, jti: str, expires_at: int) -> bool:
+        """Record the id as spent. True if this call spent it, False if it was already spent."""
+        ...
+
+    def purge_expired(self, now: int) -> int:
+        """Delete records that expired before `now` (Unix seconds). Returns how many were removed."""
+        ...

@@ -12,8 +12,9 @@ from .adapters.key_ring import (
     KeyRingError,
     parse_key_ring,
 )
-from .adapters.memory_store import MemorySpentTokenStore
-from .application.countersign import Countersign, Preview, VerifiedCall
+from .adapters.memory_store import MemorySpentTokenStore, SyncMemorySpentTokenStore
+from .application.countersign import Countersign, CountersignCore, Preview, VerifiedCall
+from .application.sync_countersign import SyncCountersign
 from .domain.canonical_json import canonical_json
 from .domain.errors import (
     AudienceMismatchError,
@@ -29,7 +30,7 @@ from .domain.errors import (
 )
 from .domain.token import TOKEN_PREFIX, TokenPayload, decode_token
 from .domain.tool_call import ToolCall
-from .ports import Signer, SpentTokenStore, Verifier
+from .ports import Signer, SpentTokenStore, SyncSpentTokenStore, Verifier
 
 __all__ = [
     "DEFAULT_KEY_RING_VARIABLE",
@@ -37,6 +38,7 @@ __all__ = [
     "AudienceMismatchError",
     "BadSignatureError",
     "Countersign",
+    "CountersignCore",
     "CountersignError",
     "Ed25519KeyEntry",
     "ErrorCode",
@@ -50,6 +52,9 @@ __all__ = [
     "Preview",
     "Signer",
     "SpentTokenStore",
+    "SyncCountersign",
+    "SyncMemorySpentTokenStore",
+    "SyncSpentTokenStore",
     "TokenExpiredError",
     "TokenPayload",
     "TokenSpentError",

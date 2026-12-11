@@ -1,8 +1,8 @@
-"""Spent-token store on SQL through SQLAlchemy 2 (async). Install the `postgres` extra."""
+"""Spent-token stores on SQL through SQLAlchemy 2, async and sync. Install the `postgres` extra."""
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Index, MetaData, String, Table, delete, func, insert
+from sqlalchemy import Column, DateTime, Engine, Index, MetaData, String, Table, delete, func, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -50,4 +50,31 @@ class SqlSpentTokenStore:
             result = await connection.execute(
                 delete(spent_tokens).where(spent_tokens.c.expires_at < _utc(now))
             )
+            return result.rowcount
+
+
+class SyncSqlSpentTokenStore:
+    """`SqlSpentTokenStore` on a blocking `Engine`, for `SyncCountersign`. Same table, same guarantee.
+
+    Works on Postgres (psycopg) and on SQLite (the standard library driver).
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def create_table(self) -> None:
+        """Create the table if missing. For production, apply the shared SQL migration instead."""
+        metadata.create_all(self._engine)
+
+    def mark_spent(self, jti: str, expires_at: int) -> bool:
+        try:
+            with self._engine.begin() as connection:
+                connection.execute(insert(spent_tokens).values(jti=jti, expires_at=_utc(expires_at)))
+        except IntegrityError:
+            return False
+        return True
+
+    def purge_expired(self, now: int) -> int:
+        with self._engine.begin() as connection:
+            result = connection.execute(delete(spent_tokens).where(spent_tokens.c.expires_at < _utc(now)))
             return result.rowcount
