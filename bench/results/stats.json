@@ -1,23 +1,23 @@
 {
-  "commit": "7b8c5ae",
-  "date": "2026-12-10",
+  "commit": "a09796d",
+  "date": "2026-12-11",
   "loc": {
     "tsSource": 1270,
-    "pySource": 874,
+    "pySource": 990,
     "tsTests": 1370,
-    "pyTests": 760,
+    "pyTests": 927,
     "examples": 2955
   },
   "tests": {
     "ts": {
       "count": 187,
       "coveragePct": 97.98,
-      "wallSeconds": 3.01
+      "wallSeconds": 3.26
     },
     "py": {
-      "count": 135,
-      "coveragePct": 97.98,
-      "wallSeconds": 4.22
+      "count": 178,
+      "coveragePct": 98.18,
+      "wallSeconds": 4.98
     }
   },
   "deps": {
@@ -29,7 +29,7 @@
     ]
   },
   "build": {
-    "npmPackedBytes": 39169,
-    "wheelBytes": 23278
+    "npmPackedBytes": 39167,
+    "wheelBytes": 25221
   }
 }

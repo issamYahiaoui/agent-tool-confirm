@@ -263,20 +263,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1270 lines | 874 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1370 lines, 187 tests | 760 lines, 135 tests | `scc`; Vitest and pytest reports |
+| Library source | 1270 lines | 990 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1370 lines, 187 tests | 927 lines, 178 tests | `scc`; Vitest and pytest reports |
 | Example app | 2955 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 97.98% | 97.98% | V8 coverage; coverage.py |
-| Test suite wall time | 3.01 s | 4.22 s | whole suite incl. PGlite / SQLite stores |
+| Line coverage | 97.98% | 98.18% | V8 coverage; coverage.py |
+| Test suite wall time | 3.26 s | 4.98 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 38.3 KB packed | 22.7 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 38.2 KB packed | 24.6 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `7b8c5ae`, 2026-12-10. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `a09796d`, 2026-12-11. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
