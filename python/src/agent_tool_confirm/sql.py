@@ -1,5 +1,8 @@
-"""SQL spent-token store. Requires the `postgres` extra: `pip install agent-tool-confirm[postgres]`."""
+"""SQL spent-token stores, async and sync.
 
-from .adapters.sql_store import SqlSpentTokenStore, metadata, spent_tokens
+Requires the `postgres` extra: `pip install agent-tool-confirm[postgres]`.
+"""
 
-__all__ = ["SqlSpentTokenStore", "metadata", "spent_tokens"]
+from .adapters.sql_store import SqlSpentTokenStore, SyncSqlSpentTokenStore, metadata, spent_tokens
+
+__all__ = ["SqlSpentTokenStore", "SyncSqlSpentTokenStore", "metadata", "spent_tokens"]

@@ -59,29 +59,29 @@ class VerifiedCall(BaseModel):
     """The approver the token is bound to, if any."""
 
 
-def _random_token_id() -> str:
+def random_token_id() -> str:
+    """128 random bits, base64url: the default `jti` of a new token."""
     return base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode("ascii")
 
 
-class Countersign:
-    """Signs a tool call into a short-lived, single-use token and releases it once.
+class CountersignCore:
+    """Signing and verification shared by `Countersign` (async) and `SyncCountersign` (sync).
 
-    The model never resubmits arguments: `confirm` returns the call stored in the token.
+    Everything here is pure CPU work; only spending a token touches the store, and that is
+    the one part the two front ends implement differently.
     """
 
     def __init__(
         self,
         *,
         signer: Signer,
-        store: SpentTokenStore,
         verifiers: Iterable[Verifier] = (),
         ttl_seconds: int = DEFAULT_TTL_SECONDS,
         leeway_seconds: int = 0,
         now: Callable[[], float] = time.time,
-        new_token_id: Callable[[], str] = _random_token_id,
+        new_token_id: Callable[[], str] = random_token_id,
     ) -> None:
         self._signer = signer
-        self._store = store
         self._verifiers = _index_verifiers(signer, verifiers)
         self._ttl = _ttl.validate_python(ttl_seconds)
         self._leeway = _leeway.validate_python(leeway_seconds)
@@ -155,6 +155,47 @@ class Countersign:
             audience=payload.aud,
         )
 
+    def _check_spendable(self, token: str, tool: str | None, audience: str | None) -> VerifiedCall:
+        """Every check before the store is asked to spend the token."""
+        verified = self.inspect(token)
+        if tool is not None and tool != verified.call.name:
+            raise ToolMismatchError(f'token covers "{verified.call.name}", not "{tool}"')
+        _check_audience(verified.audience, audience)
+        return verified
+
+    def _spend_until(self, verified: VerifiedCall) -> int:
+        """When the spent record may be forgotten: after the token can no longer verify."""
+        return verified.expires_at + self._leeway
+
+
+class Countersign(CountersignCore):
+    """Signs a tool call into a short-lived, single-use token and releases it once.
+
+    The model never resubmits arguments: `confirm` returns the call stored in the token.
+    For code that is not async (Django, Flask, scripts), use `SyncCountersign`.
+    """
+
+    def __init__(
+        self,
+        *,
+        signer: Signer,
+        store: SpentTokenStore,
+        verifiers: Iterable[Verifier] = (),
+        ttl_seconds: int = DEFAULT_TTL_SECONDS,
+        leeway_seconds: int = 0,
+        now: Callable[[], float] = time.time,
+        new_token_id: Callable[[], str] = random_token_id,
+    ) -> None:
+        super().__init__(
+            signer=signer,
+            verifiers=verifiers,
+            ttl_seconds=ttl_seconds,
+            leeway_seconds=leeway_seconds,
+            now=now,
+            new_token_id=new_token_id,
+        )
+        self._store = store
+
     async def confirm(
         self, token: str, *, tool: str | None = None, audience: str | None = None
     ) -> VerifiedCall:
@@ -172,11 +213,8 @@ class Countersign:
         return await self._spend(token, tool, audience)
 
     async def _spend(self, token: str, tool: str | None, audience: str | None) -> VerifiedCall:
-        verified = self.inspect(token)
-        if tool is not None and tool != verified.call.name:
-            raise ToolMismatchError(f'token covers "{verified.call.name}", not "{tool}"')
-        _check_audience(verified.audience, audience)
-        if not await self._store.mark_spent(verified.jti, verified.expires_at + self._leeway):
+        verified = self._check_spendable(token, tool, audience)
+        if not await self._store.mark_spent(verified.jti, self._spend_until(verified)):
             raise TokenSpentError(f"token {verified.jti} was already used")
         return verified
 
