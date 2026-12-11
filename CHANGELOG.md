@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+### Features
+
+* **python:** add SyncCountersign with sync memory and SQL stores ([bcf4eeb](https://github.com/issamYahiaoui/agent-tool-confirm/commit/bcf4eeb6fede4cc019d079a3aee29735e21d1eed))
+
 ## [0.10.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.9.0...v0.10.0) (2026-12-10)
 
 ### Features
