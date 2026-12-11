@@ -102,6 +102,26 @@ preview = countersign.preview({"name": "refund_payment", "arguments": {"customer
 verified = await countersign.confirm(preview.token, tool="refund_payment")
 ```
 
+### Django, Flask and other sync code
+
+`SyncCountersign` takes the same options and makes the same tokens, with a blocking `confirm` and `reject`. Give it a sync store: `SyncMemorySpentTokenStore` for one process, or `SyncSqlSpentTokenStore` on a SQLAlchemy `Engine`, which writes the same table as the async and TypeScript stores.
+
+```python
+from sqlalchemy import create_engine
+from agent_tool_confirm import HmacKey, SyncCountersign
+from agent_tool_confirm.sql import SyncSqlSpentTokenStore  # extra: postgres
+
+store = SyncSqlSpentTokenStore(create_engine("postgresql+psycopg://app@db/app"))
+countersign = SyncCountersign(signer=HmacKey(kid="k1", secret=secret), store=store)
+
+@app.post("/refunds/confirm")  # Flask
+def confirm_refund():
+    verified = countersign.confirm(request.headers["X-Countersign-Token"], tool="refund_payment")
+    return refunds.run(verified.call.arguments)
+```
+
+A token previewed by `Countersign` confirms through `SyncCountersign`, and the reverse, when both share keys and a store. There is no sync Redis store yet. ([ADR 0016](docs/adr/0016-sync-python-api.md))
+
 ### Keys from configuration and rotation
 
 Put the keys in one environment variable, `COUNTERSIGN_KEYS`, as a JSON key ring. Exactly one key is `active`: it signs new tokens. The others are only accepted when verifying. Key material is unpadded base64url; an HMAC secret is at least 32 bytes, an Ed25519 key a raw 32-byte `seed` (to sign) or `publicKey` (to verify only). The same JSON works in both languages.
@@ -133,8 +153,8 @@ To rotate: deploy with the new key added as `active` and the old one kept; wait 
 
 | Store | Import | One confirm costs | Expired records |
 |---|---|---|---|
-| Memory | `MemorySpentTokenStore` from the main package | a map lookup | `purgeExpired(now)` |
-| Postgres | `PostgresSpentTokenStore` from `agent-tool-confirm/drizzle`, `SqlSpentTokenStore` from `agent_tool_confirm.sql` | one `INSERT … ON CONFLICT DO NOTHING` | `purgeExpired(now)` |
+| Memory | `MemorySpentTokenStore` (or `SyncMemorySpentTokenStore` in Python) from the main package | a map lookup | `purgeExpired(now)` |
+| Postgres | `PostgresSpentTokenStore` from `agent-tool-confirm/drizzle`, `SqlSpentTokenStore` (or `SyncSqlSpentTokenStore`) from `agent_tool_confirm.sql` | one `INSERT … ON CONFLICT DO NOTHING` | `purgeExpired(now)` |
 | Redis or Valkey | `RedisSpentTokenStore` from `agent-tool-confirm/redis`, and from `agent_tool_confirm.redis` | one `SET <prefix><jti> 1 NX EXAT <exp>` | Redis deletes them itself |
 
 ```ts
@@ -310,6 +330,7 @@ What it does not do:
 - **Schema validation, platform crypto.** Zod and Pydantic validate every token payload and call; HMAC and Ed25519 come from `node:crypto` or Web Crypto, the Python standard library and the optional `cryptography` extra. ([ADR 0003](docs/adr/0003-validation-and-dependencies.md))
 - **Web Crypto beside `node:crypto`, not instead of it.** The core imports nothing from Node and uses a native `Buffer` only when the runtime has one; Web Crypto keys add `previewAsync` and `inspectAsync` and leave the sync `preview` and `inspect` as they were, so existing callers change nothing. ([ADR 0011](docs/adr/0011-web-crypto-keys.md))
 - **Keys from one JSON variable, the same in both languages.** One active signing key, older keys verify only; validated with Zod and Pydantic, and built by the existing key classes so `Countersign` itself is unchanged. ([ADR 0012](docs/adr/0012-key-ring-config.md))
+- **A sync Python API that shares every check.** `SyncCountersign` and `Countersign` inherit preview, verification and refusals from one base class and differ only in how they call the store, so a Django or Flask app gets the same refusals without an event loop. ([ADR 0016](docs/adr/0016-sync-python-api.md))
 - **Integrations are thin adapters.** The guard and the dependency read a header, call `confirm` with the route's tool, and map error codes to HTTP statuses. ([ADR 0004](docs/adr/0004-framework-integrations.md))
 - **MCP: a gate in front of the tool and one `confirm` tool.** The wrapped tool keeps its name and schema, so the model's call is the call that gets signed; an interceptor (NestJS) or middleware (FastMCP) answers it with a preview, and the method runs only inside `confirm`, through the server's own guards and middleware. ([ADR 0008](docs/adr/0008-mcp-wrapper.md))
 - **One optional approver per token, same format version.** `aud` is absent on unbound tokens, so their bytes did not change; a bound token sent to an older verifier fails closed as `malformed`. ([ADR 0007](docs/adr/0007-audience-binding.md))
@@ -351,7 +372,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: a synchronous Python API, an Alembic migration for the shared table, and an API reference on the site.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an Alembic migration for the shared table, an API reference on the site, and scheduled purge helpers.
 
 ## License
 
