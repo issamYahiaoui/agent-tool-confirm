@@ -176,6 +176,17 @@ store = RedisSpentTokenStore(Redis.from_url(os.environ["REDIS_URL"]))
 
 Both languages use the same key prefix, so a TypeScript and a Python service can share one Redis the way they share one Postgres table. Redis removes a key at the token's expiry plus `leewaySeconds`, measured on the Redis server's clock: keep it in sync with the application servers, or raise the leeway by the drift you expect. With persistence off, a Redis restart forgets which unexpired tokens were spent. ([ADR 0014](docs/adr/0014-redis-store.md))
 
+#### Creating the Postgres table
+
+TypeScript projects apply the drizzle-kit migration in [`ts/migrations/`](ts/migrations/) (`migrate(db, { migrationsFolder })` with `migrationsFolder` from `agent-tool-confirm/drizzle`). Python projects that already use Alembic get the same table from a revision shipped in the package (extra: `alembic`). It lives on its own branch, `countersign`, so it never mixes with your revisions. Add the package's folder to `version_locations` in `alembic.ini`:
+
+```ini
+path_separator = space
+version_locations = %(here)s/alembic/versions agent_tool_confirm:migrations
+```
+
+Then `alembic upgrade heads` applies yours and this one, or `alembic upgrade countersign@head` only this one. If the table already exists (made by drizzle-kit or `create_table()`), run `alembic stamp countersign@head` once instead. Either way the table, columns and index are the same, so a TypeScript and a Python service can share it whichever tool created it; CI applies the Alembic revision to an empty Postgres database and runs the TypeScript store's tests on it. ([ADR 0017](docs/adr/0017-alembic-revision.md))
+
 ### HTTP integrations
 
 NestJS guard and FastAPI dependency: the handler receives the verified call and never reads tool arguments from the request.
@@ -299,7 +310,7 @@ sequenceDiagram
 
 A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers. On top of the fixed vectors, every test run draws 10,000 fresh random JSON values with [fast-check](https://fast-check.dev/): strings across the whole Unicode range, keys that sort differently in UTF-16 than by code point, numbers of every magnitude and nesting up to the 32-level limit. The TypeScript package writes them with their canonical bytes, and the Python suite must produce the same bytes for each one. A failure prints the seed; `CANONICAL_SEED=<seed> make canonical-cases` reproduces it ([ADR 0013](docs/adr/0013-generated-canonical-json-cases.md)).
 
-The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)), or Redis with one `SET NX` per confirm. There is no session and no pending-approval table: the token is the pending approval.
+The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table, created by the drizzle-kit migration in [`ts/migrations/`](ts/migrations/) or the equivalent Alembic revision, or Redis with one `SET NX` per confirm. There is no session and no pending-approval table: the token is the pending approval.
 
 ## Threat model
 
@@ -368,11 +379,11 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Development
 
-`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, `make vectors` regenerates the cross-language vectors, and `make canonical-cases` draws new random values for the cross-language canonical JSON check (`make test` does this first). Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
+`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, `make vectors` regenerates the cross-language vectors, and `make canonical-cases` draws new random values for the cross-language canonical JSON check (`make test` does this first). With `DATABASE_URL` pointing at a Postgres server, `make alembic-check` applies the Alembic revision to a fresh database and runs the TypeScript store against it. Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an Alembic migration for the shared table, an API reference on the site, and scheduled purge helpers.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an API reference on the site and scheduled purge helpers.
 
 ## License
 
