@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.11.0...v0.12.0) (2026-12-14)
+
+### Features
+
+* **python:** ship an Alembic revision for the spent-token table ([5c09376](https://github.com/issamYahiaoui/agent-tool-confirm/commit/5c0937670d66e26b47b99351dd64d767dfa213e1))
+
+### Bug Fixes
+
+* **python:** declare the token id column as text, as the SQL migration does ([0bfa585](https://github.com/issamYahiaoui/agent-tool-confirm/commit/0bfa58573aca4bad562f4aa0c7b998d3e002eb91))
+
 ## [0.11.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 ### Features
