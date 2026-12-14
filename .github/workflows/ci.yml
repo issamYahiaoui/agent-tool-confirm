@@ -83,6 +83,8 @@ jobs:
           uv run ruff format --check .
           uv run pyright
           uv run pytest
+      - name: Alembic revision on a fresh database, then the TypeScript store on it
+        run: make alembic-check
       - name: FastAPI example
         working-directory: examples/fastapi-backend
         run: |
