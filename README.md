@@ -176,6 +176,17 @@ store = RedisSpentTokenStore(Redis.from_url(os.environ["REDIS_URL"]))
 
 Both languages use the same key prefix, so a TypeScript and a Python service can share one Redis the way they share one Postgres table. Redis removes a key at the token's expiry plus `leewaySeconds`, measured on the Redis server's clock: keep it in sync with the application servers, or raise the leeway by the drift you expect. With persistence off, a Redis restart forgets which unexpired tokens were spent. ([ADR 0014](docs/adr/0014-redis-store.md))
 
+#### Creating the Postgres table
+
+TypeScript projects apply the drizzle-kit migration in [`ts/migrations/`](ts/migrations/) (`migrate(db, { migrationsFolder })` with `migrationsFolder` from `agent-tool-confirm/drizzle`). Python projects that already use Alembic get the same table from a revision shipped in the package (extra: `alembic`). It lives on its own branch, `countersign`, so it never mixes with your revisions. Add the package's folder to `version_locations` in `alembic.ini`:
+
+```ini
+path_separator = space
+version_locations = %(here)s/alembic/versions agent_tool_confirm:migrations
+```
+
+Then `alembic upgrade heads` applies yours and this one, or `alembic upgrade countersign@head` only this one. If the table already exists (made by drizzle-kit or `create_table()`), run `alembic stamp countersign@head` once instead. Either way the table, columns and index are the same, so a TypeScript and a Python service can share it whichever tool created it; CI applies the Alembic revision to an empty Postgres database and runs the TypeScript store's tests on it. ([ADR 0017](docs/adr/0017-alembic-revision.md))
+
 ### HTTP integrations
 
 NestJS guard and FastAPI dependency: the handler receives the verified call and never reads tool arguments from the request.
@@ -263,20 +274,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1270 lines | 990 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1370 lines, 187 tests | 927 lines, 178 tests | `scc`; Vitest and pytest reports |
+| Library source | 1270 lines | 1008 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1415 lines, 191 tests | 1051 lines, 183 tests | `scc`; Vitest and pytest reports |
 | Example app | 2955 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 97.98% | 98.18% | V8 coverage; coverage.py |
-| Test suite wall time | 3.26 s | 4.98 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 3.7 s | 5.83 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 38.2 KB packed | 24.6 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 38.2 KB packed | 25.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `a09796d`, 2026-12-11. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `1397bd3`, 2026-12-14. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -299,7 +310,7 @@ sequenceDiagram
 
 A token is `ctsg1.<payload>.<signature>`. The payload is canonical JSON (keys sorted by UTF-16 code units, ECMAScript number formatting, no whitespace) holding the version, algorithm, key id, a random 128-bit token id, issue and expiry times, the approver it is bound to when there is one, and the call. The TypeScript and Python packages produce byte-identical tokens; [`spec/vectors.json`](spec/vectors.json) pins that, and both test suites check it, including 400 sampled floating-point numbers. On top of the fixed vectors, every test run draws 10,000 fresh random JSON values with [fast-check](https://fast-check.dev/): strings across the whole Unicode range, keys that sort differently in UTF-16 than by code point, numbers of every magnitude and nesting up to the 32-level limit. The TypeScript package writes them with their canonical bytes, and the Python suite must produce the same bytes for each one. A failure prints the seed; `CANONICAL_SEED=<seed> make canonical-cases` reproduces it ([ADR 0013](docs/adr/0013-generated-canonical-json-cases.md)).
 
-The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table and one migration ([`ts/migrations/`](ts/migrations/)), or Redis with one `SET NX` per confirm. There is no session and no pending-approval table: the token is the pending approval.
+The only state is the set of spent token ids, behind a `SpentTokenStore` port: in memory, Postgres through Drizzle (TypeScript) or SQLAlchemy (Python), sharing one table, created by the drizzle-kit migration in [`ts/migrations/`](ts/migrations/) or the equivalent Alembic revision, or Redis with one `SET NX` per confirm. There is no session and no pending-approval table: the token is the pending approval.
 
 ## Threat model
 
@@ -368,11 +379,11 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Development
 
-`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, `make vectors` regenerates the cross-language vectors, and `make canonical-cases` draws new random values for the cross-language canonical JSON check (`make test` does this first). Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
+`make install`, then `make lint typecheck test`. `make stats bench` regenerates the numbers, `make demo` re-records the demo from a running `make dev` stack, `make vectors` regenerates the cross-language vectors, and `make canonical-cases` draws new random values for the cross-language canonical JSON check (`make test` does this first). With `DATABASE_URL` pointing at a Postgres server, `make alembic-check` applies the Alembic revision to a fresh database and runs the TypeScript store against it. Commits follow Conventional Commits; merging to `main` cuts a release with [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an Alembic migration for the shared table, an API reference on the site, and scheduled purge helpers.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an API reference on the site and scheduled purge helpers.
 
 ## License
 

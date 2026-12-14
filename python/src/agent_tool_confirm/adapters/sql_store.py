@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Engine, Index, MetaData, String, Table, delete, func, insert
+from sqlalchemy import Column, DateTime, Engine, Index, MetaData, Table, Text, delete, func, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -12,7 +12,7 @@ metadata = MetaData()
 spent_tokens = Table(
     "countersign_spent_tokens",
     metadata,
-    Column("jti", String, primary_key=True),
+    Column("jti", Text, primary_key=True),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     Column("spent_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Index("countersign_spent_tokens_expires_at_idx", "expires_at"),

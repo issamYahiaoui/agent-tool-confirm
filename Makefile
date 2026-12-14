@@ -1,4 +1,4 @@
-.PHONY: install dev obs obs-check build test lint typecheck vectors canonical-cases stats stats-check bench demo e2e playground playground-e2e
+.PHONY: install dev obs obs-check build test lint typecheck vectors canonical-cases stats stats-check alembic-check bench demo e2e playground playground-e2e
 
 install:
 	pnpm install --frozen-lockfile
@@ -43,6 +43,12 @@ vectors:
 ## Reproduce a failure with CANONICAL_SEED=<seed> make canonical-cases
 canonical-cases:
 	pnpm --filter agent-tool-confirm canonical-cases
+
+## Apply the Python package's Alembic revision to a fresh Postgres database (DATABASE_URL names the
+## server), then run the TypeScript Postgres store against that database
+alembic-check:
+	url="$$(cd python && uv run python scripts/alembic_database.py)" && \
+		ALEMBIC_DATABASE_URL="$$url" pnpm --filter agent-tool-confirm exec vitest run test/alembic-database.test.ts
 
 ## "By the numbers": measure, then render the README table
 stats:
