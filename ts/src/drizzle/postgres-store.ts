@@ -3,9 +3,9 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { SpentTokenStore } from '../ports/spent-token-store.ts';
 import { spentTokens } from './schema.ts';
 
-// The store only touches its own table, so it accepts a database with any schema.
+/** Any Drizzle Postgres database. The store only touches its own table, so the schema does not matter. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- schema type is irrelevant here
-type AnyPgDatabase = PgDatabase<PgQueryResultHKT, any>;
+export type AnyPgDatabase = PgDatabase<PgQueryResultHKT, any>;
 
 /**
  * Spent-token store on Postgres through Drizzle. Works with any Drizzle Postgres driver

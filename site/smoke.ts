@@ -33,6 +33,22 @@ const checks: [string, (response: Response, body: string) => boolean][] = [
       (!version || body.includes(`v<span id="version">${version}</span>`)) &&
       (r.headers.get('content-security-policy') ?? '').includes("connect-src 'none'"),
   ],
+  // The API reference: one page per language, generated from the released source.
+  ['/api/', (r, body) => r.ok && body.includes('href="/api/typescript/agent-tool-confirm/"')],
+  [
+    '/api/typescript/agent-tool-confirm/',
+    (r, body) =>
+      r.ok &&
+      body.includes('<h3 id="countersign">Countersign</h3>') &&
+      (!version || body.includes(`/blob/v${version}/ts/src/`)),
+  ],
+  [
+    '/api/python/agent_tool_confirm/',
+    (r, body) =>
+      r.ok &&
+      body.includes('class Countersign(CountersignCore)') &&
+      (!version || body.includes(`/blob/v${version}/python/src/`)),
+  ],
   [
     '/playground/playground.js',
     (r, body) =>

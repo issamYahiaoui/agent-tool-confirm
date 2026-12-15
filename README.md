@@ -17,7 +17,7 @@ Human approval for destructive agent tool calls, as a small library: the model c
   <a href="assets/demo.mp4"><img src="assets/demo.gif" alt="The approval card: the agent proposes refund_payment for cus_1001, the human approves, the refund runs once, and sending the same token again returns 409 spent." width="820"></a>
 </p>
 
-[Still image](assets/demo.png) · [Walkthrough video, 84 s, with captions](docs/walkthrough.mp4) · Live site: [agent-tool-confirm.mr-issam-yahiaoui.workers.dev](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev) · [Playground](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/)
+[Still image](assets/demo.png) · [Walkthrough video, 84 s, with captions](docs/walkthrough.mp4) · Live site: [agent-tool-confirm.mr-issam-yahiaoui.workers.dev](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev) · [Playground](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/) · [API reference](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/api/)
 
 ## Quickstart
 
@@ -274,20 +274,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1270 lines | 1008 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1415 lines, 191 tests | 1051 lines, 183 tests | `scc`; Vitest and pytest reports |
+| Library source | 1271 lines | 1008 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1415 lines, 191 tests | 1084 lines, 186 tests | `scc`; Vitest and pytest reports |
 | Example app | 2955 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
 | Line coverage | 97.98% | 98.18% | V8 coverage; coverage.py |
-| Test suite wall time | 3.7 s | 5.83 s | whole suite incl. PGlite / SQLite stores |
+| Test suite wall time | 4.24 s | 7.63 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 38.2 KB packed | 25.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 38.3 KB packed | 25.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `1397bd3`, 2026-12-14. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `2074fcd`, 2026-12-15. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -371,11 +371,15 @@ The SDK features are the better choice inside their own loop. Countersign is for
 
 ## Deployment
 
-CI deploys a static site with these docs, the demo, the walkthrough video, the latest benchmark table and the playground to Cloudflare Workers (static assets) at <https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev> after every release, then smoke-tests the live URL and drives the live playground with its Playwright suite. The job skips with a notice when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Config: [`site/wrangler.jsonc`](site/wrangler.jsonc).
+CI deploys a static site with these docs, the demo, the walkthrough video, the latest benchmark table, the playground and the API reference to Cloudflare Workers (static assets) at <https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev> after every release, then smoke-tests the live URL and drives the live playground with its Playwright suite. The job skips with a notice when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Config: [`site/wrangler.jsonc`](site/wrangler.jsonc).
 
 ### Playground
 
 [`/playground/`](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/playground/) runs the real TypeScript package in the page: esbuild bundles its `agent-tool-confirm/web` entry point as it is, and the key signs with the browser's Web Crypto. The HMAC key is generated in the page, the spent-token store is the in-memory one, and the clock can be moved forward to show expiry. The tools themselves are simulated. The page makes no network requests, and its content security policy (`connect-src 'none'`) enforces that, so nothing typed leaves the browser. The bundle runs the shared cross-language vectors, Ed25519 included, in CI. Locally: `make playground`, then open http://localhost:4173/playground/. Details in [ADR 0009](docs/adr/0009-browser-playground.md).
+
+### API reference
+
+[`/api/`](https://agent-tool-confirm.mr-issam-yahiaoui.workers.dev/api/) lists every public export of both packages, one page per import path: TypeDoc (with its Markdown plugin) for the six TypeScript entry points, pdoc for the six public Python modules. Both are rebuilt from the released source on every deploy, rendered into the site's own layout, and link each declaration to its source at the release tag. The build fails if TypeDoc warns, for example about a type that appears in a public signature but is not exported. The smoke test fetches one page per language from the live site. Locally: `make install`, then `make playground` and open http://localhost:4173/api/. Details in [ADR 0018](docs/adr/0018-api-reference.md).
 
 ## Development
 
@@ -383,7 +387,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: an API reference on the site and scheduled purge helpers.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: scheduled purge helpers.
 
 ## License
 

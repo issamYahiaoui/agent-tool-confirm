@@ -36,6 +36,32 @@ function numericColumns(rows: Tokens.TableCell[][], width: number): boolean[] {
   });
 }
 
+/** A heading's anchor: lower case, punctuation dropped (not `_` or `-`), spaces as dashes. */
+export function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/&[a-z]+;|&#\d+;/g, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
+function uniqueId(base: string, seen: Map<string, number>): string {
+  let count = seen.get(base);
+  if (count === undefined) {
+    seen.set(base, 0);
+    return base;
+  }
+  let id: string;
+  do {
+    count += 1;
+    id = `${base}-${count}`;
+  } while (seen.has(id));
+  seen.set(base, count);
+  seen.set(id, 0);
+  return id;
+}
+
 function block(caption: string, inner: string): string {
   return `<figure class="block"><figcaption>${escapeHtml(caption)}</figcaption>${inner}</figure>\n`;
 }
@@ -44,16 +70,15 @@ function block(caption: string, inner: string): string {
 export function renderMarkdown(markdown: string): string {
   // The nearest heading names a table's block, so a reader sees what it is before reading it.
   let heading = '';
+  // Ids follow GitHub's rule, so links written for GitHub or by TypeDoc land on the same heading:
+  // a repeated heading gets -1, -2 and so on.
+  const seen = new Map<string, number>();
   const marked = new Marked({
     renderer: {
       heading({ tokens, depth }) {
         const text = this.parser.parseInline(tokens);
         heading = text.replace(/<[^>]+>/g, '');
-        const id = heading
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}\s-]/gu, '')
-          .trim()
-          .replace(/\s+/g, '-');
+        const id = uniqueId(slug(heading), seen);
         return `<h${depth} id="${id}">${text}</h${depth}>\n`;
       },
       code({ text, lang }) {

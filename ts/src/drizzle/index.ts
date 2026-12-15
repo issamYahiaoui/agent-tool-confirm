@@ -1,4 +1,5 @@
 export { PostgresSpentTokenStore } from './postgres-store.ts';
+export type { AnyPgDatabase } from './postgres-store.ts';
 export { spentTokens } from './schema.ts';
 
 import { fileURLToPath } from 'node:url';

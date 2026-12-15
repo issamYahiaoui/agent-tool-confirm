@@ -1,10 +1,12 @@
-// Builds site/public: the README as a page, the demo, the walkthrough video, the numbers and the
-// in-browser playground at /playground/. Every page shares ink.css, ink.js, the fonts,
+// Builds site/public: the README as a page, the demo, the walkthrough video, the numbers, the
+// in-browser playground at /playground/ and the API reference at /api/. Every page shares ink.css, ink.js, the fonts,
 // countersign.css and theme.js.
 //   node site/build.ts [version]
+// The API reference runs TypeDoc and, through `uv`, pdoc: run `make install` first.
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { apiPages, writeApiPages } from './api.ts';
 import { bundlePlayground } from './playground/bundle.ts';
 import { header, head } from './layout.ts';
 import { readmeForSite, renderMarkdown } from './readme.ts';
@@ -87,6 +89,25 @@ ${header('none')}
 <h1>Not found</h1>
 <p>There is no page at this address.</p>
 <div class="chips"><a class="btn" href="/">Countersign home</a><a class="btn outline" href="/playground/">Playground</a></div>
+</main>
+${footer}
+</body>
+</html>
+`,
+);
+// Source links point at the release tag, which exists by the time the deploy job builds the site.
+writeApiPages(
+  OUT,
+  await apiPages(ROOT, `v${version}`),
+  ({ title, description, body }) => `<!doctype html>
+<html lang="en">
+<head>
+${head({ title, description, sheets: ['/ink.css', '/countersign.css', '/page.css'] })}
+</head>
+<body>
+${header('api')}
+<main id="main" class="wrap article prose api">
+${body}
 </main>
 ${footer}
 </body>
