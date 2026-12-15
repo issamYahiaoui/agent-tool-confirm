@@ -71,12 +71,13 @@ demo:
 e2e:
 	pnpm --filter @countersign-example/web e2e
 
-## Build the site and serve it; the playground is at http://localhost:4173/playground/
+## Build the site and serve it; the playground is at http://localhost:4173/playground/ and the
+## API reference (TypeDoc and pdoc, so run `make install` first) at http://localhost:4173/api/
 playground:
 	node site/build.ts
 	node site/serve.ts 4173
 
-## Build the site and drive the playground in Chromium (desktop and phone viewports)
+## Build the site and drive the playground and the API reference in Chromium (desktop and phone)
 playground-e2e:
 	node site/build.ts
 	pnpm --filter @countersign/site e2e

@@ -38,6 +38,7 @@ provides-extras = ["ed25519", "postgres", "fastapi", "redis", "alembic", "mcp"]
 dev = [
     { name = "aiosqlite", specifier = ">=0.22" },
     { name = "httpx2", specifier = ">=2.17" },
+    { name = "pdoc", specifier = ">=16" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-asyncio", specifier = ">=1.5" },

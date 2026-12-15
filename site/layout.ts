@@ -3,7 +3,7 @@
 const REPO = 'https://github.com/issamYahiaoui/agent-tool-confirm';
 const ALL_PROJECTS = 'https://agent-stack.mr-issam-yahiaoui.workers.dev';
 
-export type Section = 'home' | 'playground' | 'none';
+export type Section = 'home' | 'playground' | 'api' | 'none';
 
 function escape(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -27,7 +27,7 @@ export function head(page: { title: string; description: string; sheets: string[
   ].join('\n');
 }
 
-/** The project name, then the playground, all projects and GitHub, and the theme switch last. */
+/** The project name, then the playground, the API reference, all projects and GitHub, and the theme switch last. */
 export function header(current: Section): string {
   const here = (section: Section) => (section === current ? ' aria-current="page"' : '');
   return `<a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@ export function header(current: Section): string {
 <a class="brand" href="/"${here('home')}>Countersign</a>
 <nav aria-label="Main">
 <a href="/playground/"${here('playground')}>Playground</a>
+<a href="/api/"${here('api')}>API</a>
 <a href="${ALL_PROJECTS}" data-keep>All projects</a>
 <a href="${REPO}" data-keep>GitHub</a>
 </nav>

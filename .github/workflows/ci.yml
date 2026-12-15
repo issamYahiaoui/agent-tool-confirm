@@ -130,11 +130,13 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
+      # The site build runs pdoc for the Python API reference.
+      - uses: astral-sh/setup-uv@v7
       - run: pnpm install --frozen-lockfile
-      - name: Build the site with the playground
+      - name: Build the site with the playground and the API reference
         run: node site/build.ts
       - run: pnpm --filter @countersign/site exec playwright install --with-deps chromium
-      - name: Drive the playground (desktop and phone)
+      - name: Drive the playground and the API reference (desktop and phone)
         run: pnpm --filter @countersign/site e2e
 
   docker-e2e:
