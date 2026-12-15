@@ -76,3 +76,16 @@
 .missing > .chips {
   margin-top: 24px;
 }
+/*
+ * A heading after a block still starts a new section: without these, `.block + *` above would
+ * pull it up to 24px. A heading right under its parent heading keeps the 12px.
+ */
+.article > h2:not(:first-child) {
+  margin-top: 88px;
+}
+.article > h3:not(:first-child) {
+  margin-top: 40px;
+}
+.article > h2 + h3 {
+  margin-top: 12px;
+}
