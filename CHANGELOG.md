@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.12.0...v0.13.0) (2026-12-15)
+
+### Features
+
+* **site:** add an API reference for both packages at /api/ ([06edb17](https://github.com/issamYahiaoui/agent-tool-confirm/commit/06edb17975b53711e985579e5c98ef18e639d883))
+* **ts:** export the types that public signatures use ([835d9e7](https://github.com/issamYahiaoui/agent-tool-confirm/commit/835d9e7ca71891a9457ed93bf55bb6a26f0b1c32))
+
+### Bug Fixes
+
+* **site:** keep the 88px section gap above a heading that follows a block ([5df83c7](https://github.com/issamYahiaoui/agent-tool-confirm/commit/5df83c7f871ed215d90174067fe6e8d9f2858ee1))
+
 ## [0.12.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.11.0...v0.12.0) (2026-12-14)
 
 ### Features
