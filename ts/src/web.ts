@@ -31,7 +31,7 @@ export {
 } from './domain/errors.ts';
 export type { ErrorCode } from './domain/errors.ts';
 export { TOKEN_PREFIX, decodeToken } from './domain/token.ts';
-export type { Algorithm, TokenPayload } from './domain/token.ts';
+export type { Algorithm, DecodedToken, TokenPayload } from './domain/token.ts';
 export type { ToolCall } from './domain/tool-call.ts';
 export type { AnySigner, AnyVerifier, AsyncSigner, AsyncVerifier, Signer, Verifier } from './ports/keys.ts';
 export type { SpentTokenStore } from './ports/spent-token-store.ts';
