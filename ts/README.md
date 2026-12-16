@@ -17,7 +17,8 @@ import { CountersignMcpModule, CountersignedTool } from 'agent-tool-confirm/mcp'
 - `keyRingFromEnv()` builds `{ signer, verifiers }` from the JSON key ring in `COUNTERSIGN_KEYS`, for `new Countersign({ ...ring, store })`; `webKeyRingFromEnv(env)` does the same with Web Crypto keys, and `parseKeyRing(json)` only validates.
 - `confirm(token, { tool, audience })` verifies, spends and returns the signed call; `reject(token)` spends it without executing. A bound token refuses any other approver as `wrong_audience`.
 - `new RedisSpentTokenStore(client, { keyPrefix })` spends a token with one `SET NX EXAT`; Redis drops the key when the token expires. It takes a node-redis 5+ client or any object with the same `set` method.
-- `CountersignModule.forRoot({ countersign, audience })` takes a resolver that reads the approver from the request.
+- `CountersignModule.forRoot({ countersign, audience, purge })` takes a resolver that reads the approver from the request; `purge: true` (or `{ everySeconds }`) deletes expired spent-token records every 300 seconds while the app runs.
+- `countersign.purgeExpired()` deletes expired spent-token records once; `schedulePurge(countersign, { everySeconds })` does it on an interval outside NestJS and returns `{ stop, runOnce }`.
 - `@CountersignedTool()` replaces `@Tool()` from `@nestjs/mcp` on a destructive MCP tool: a call returns a preview token, and the `confirm` tool that `CountersignMcpModule.forRoot({ countersign, audience })` adds executes the signed call once.
 
 See the [repository README](../README.md) for the threat model, the HTTP integrations and the numbers.

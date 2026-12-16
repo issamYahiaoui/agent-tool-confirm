@@ -7,7 +7,7 @@ from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore, Sync
 from agent_tool_confirm.sql import SqlSpentTokenStore, SyncSqlSpentTokenStore  # extra: postgres
 from agent_tool_confirm.redis import RedisSpentTokenStore  # extra: redis
 from agent_tool_confirm.ed25519 import Ed25519Signer  # extra: ed25519
-from agent_tool_confirm.fastapi import countersigned  # extra: fastapi
+from agent_tool_confirm.fastapi import countersigned, purge_lifespan  # extra: fastapi
 from agent_tool_confirm.mcp import countersigned_tool_options, install_countersign  # extra: mcp
 ```
 
@@ -19,6 +19,7 @@ from agent_tool_confirm.mcp import countersigned_tool_options, install_countersi
 - `alembic upgrade countersign@head` creates the SQL stores' table, the same one the TypeScript package's drizzle-kit migration creates: add `agent_tool_confirm:migrations` to `version_locations` (extra: `alembic`).
 - `RedisSpentTokenStore(redis.asyncio.Redis(...), key_prefix=...)` spends a token with one `SET NX EXAT`; Redis drops the key when the token expires. Same keys as the TypeScript store.
 - `countersigned(countersign, tool=..., audience=current_user_id)` takes a FastAPI dependency that resolves the approver.
+- `await countersign.purge_expired()` deletes expired spent-token records once. `FastAPI(lifespan=purge_lifespan(countersign))` does it every 300 seconds while the app runs; inside a lifespan of your own, `async with purging(countersign, every_seconds=...)`. `SyncCountersign.purge_expired()` is the blocking version for cron jobs.
 - `install_countersign(mcp, countersign, audience=...)` adds a preview gate and a `confirm` tool to a FastMCP server; `@mcp.tool(**countersigned_tool_options(...))` marks a destructive tool, so a call returns a preview token and only `confirm` executes the signed call, once.
 
 See the [repository README](../README.md) for the threat model, the HTTP integrations and the numbers.
