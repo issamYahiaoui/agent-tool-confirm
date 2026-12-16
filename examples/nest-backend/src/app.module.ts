@@ -31,7 +31,8 @@ export class AppModule {
     });
     return {
       module: AppModule,
-      imports: [CountersignModule.forRoot({ countersign })],
+      // `purge: true` drops spent-token rows once their token has expired, every 300 seconds.
+      imports: [CountersignModule.forRoot({ countersign, purge: true })],
       controllers: [ApprovalsController],
       providers: [
         ApprovalsService,
