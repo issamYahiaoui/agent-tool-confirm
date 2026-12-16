@@ -1,23 +1,23 @@
 {
-  "commit": "0bf0403",
+  "commit": "142296f",
   "date": "2026-12-16",
   "loc": {
-    "tsSource": 1283,
-    "pySource": 1040,
-    "tsTests": 1415,
-    "pyTests": 1084,
+    "tsSource": 1355,
+    "pySource": 1094,
+    "tsTests": 1599,
+    "pyTests": 1238,
     "examples": 2963
   },
   "tests": {
     "ts": {
       "count": 203,
       "coveragePct": 98.12,
-      "wallSeconds": 3.47
+      "wallSeconds": 3.51
     },
     "py": {
       "count": 198,
       "coveragePct": 98.31,
-      "wallSeconds": 6.15
+      "wallSeconds": 5.88
     }
   },
   "deps": {
