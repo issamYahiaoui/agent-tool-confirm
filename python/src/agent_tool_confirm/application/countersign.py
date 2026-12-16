@@ -212,6 +212,14 @@ class Countersign(CountersignCore):
         """The human rejected: verify and spend, so the token can never be confirmed later."""
         return await self._spend(token, tool, audience)
 
+    async def purge_expired(self) -> int:
+        """Delete spent-token records whose token has expired, leeway included, by this clock.
+
+        Returns how many were removed. Safe to call at any time; `purging` (or the FastAPI
+        `purge_lifespan`) calls it on an interval.
+        """
+        return await self._store.purge_expired(math.floor(self._now()))
+
     async def _spend(self, token: str, tool: str | None, audience: str | None) -> VerifiedCall:
         verified = self._check_spendable(token, tool, audience)
         if not await self._store.mark_spent(verified.jti, self._spend_until(verified)):
