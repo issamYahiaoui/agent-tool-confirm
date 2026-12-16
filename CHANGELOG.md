@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+### Features
+
+* **examples:** purge spent tokens in both example backends ([671e230](https://github.com/issamYahiaoui/agent-tool-confirm/commit/671e23076714797af4b7059d4b6a31cb8dceae32))
+* **python:** purge expired spent tokens on a schedule, with a FastAPI lifespan ([a0c5d11](https://github.com/issamYahiaoui/agent-tool-confirm/commit/a0c5d11fa9407fc7a28b9a6c0578cced3329f8f6))
+* **ts:** purge expired spent tokens on a schedule, with a NestJS provider ([a2ef7a8](https://github.com/issamYahiaoui/agent-tool-confirm/commit/a2ef7a81a8c3dd87fcda3b7f412a6c31f2b1414d))
+
 ## [0.13.0](https://github.com/issamYahiaoui/agent-tool-confirm/compare/v0.12.0...v0.13.0) (2026-12-15)
 
 ### Features
