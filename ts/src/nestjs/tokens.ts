@@ -1,5 +1,7 @@
 /** Injection token for the module options. */
 export const COUNTERSIGN_OPTIONS = Symbol('countersign:options');
+/** Injection token for the module's `purge` option. */
+export const COUNTERSIGN_PURGE = Symbol('countersign:purge');
 /** Metadata key set by `@Countersigned()`. */
 export const COUNTERSIGNED = 'countersign:route';
 /** Request property holding the verified call. */

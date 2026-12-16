@@ -227,6 +227,15 @@ export class Countersign {
     return this.#spend(token, options);
   }
 
+  /**
+   * Deletes spent-token records that can no longer matter: their token has expired, leeway
+   * included, by this instance's clock. Returns how many were removed. Safe to call at any time;
+   * `schedulePurge` (or the NestJS module's `purge` option) calls it on an interval.
+   */
+  purgeExpired(): Promise<number> {
+    return this.#store.purgeExpired(Math.floor(this.#now()));
+  }
+
   async #spend(token: string, options: SpendOptions): Promise<VerifiedCall> {
     const verified = await this.inspectAsync(token);
     if (options.tool !== undefined && options.tool !== verified.call.name) {

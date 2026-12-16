@@ -9,6 +9,8 @@ export type {
   SpendOptions,
   VerifiedCall,
 } from './application/countersign.ts';
+export { DEFAULT_PURGE_INTERVAL_SECONDS, schedulePurge } from './application/purge-schedule.ts';
+export type { Purgeable, PurgeSchedule, PurgeScheduleOptions } from './application/purge-schedule.ts';
 export { WebCryptoHmacKey } from './adapters/web-crypto-hmac-key.ts';
 export { WebCryptoEd25519Signer, WebCryptoEd25519Verifier } from './adapters/web-crypto-ed25519-key.ts';
 export { webKeyRingFromEnv, webKeyRingFromJson } from './adapters/web-crypto-key-ring.ts';
