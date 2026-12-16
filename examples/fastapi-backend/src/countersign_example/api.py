@@ -5,7 +5,14 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, cast
 
 import httpx2 as httpx
-from agent_tool_confirm import Countersign, HmacKey, MemorySpentTokenStore, SpentTokenStore, VerifiedCall
+from agent_tool_confirm import (
+    Countersign,
+    HmacKey,
+    MemorySpentTokenStore,
+    SpentTokenStore,
+    VerifiedCall,
+    purging,
+)
 from agent_tool_confirm.fastapi import HTTP_STATUS_BY_CODE, countersigned
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -90,7 +97,9 @@ def create_app(
             holder["store"] = await _sql_store(settings.database_url)
         else:
             holder["store"] = MemorySpentTokenStore()
-        yield
+        # Drops spent-token rows once their token has expired, every 300 seconds by default.
+        async with purging(countersign):
+            yield
 
     extra: dict[str, Any] = {"now": now} if now is not None else {}
     countersign = Countersign(

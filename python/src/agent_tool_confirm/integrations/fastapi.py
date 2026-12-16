@@ -1,11 +1,14 @@
 """FastAPI dependency. Requires the `fastapi` extra: `pip install agent-tool-confirm[fastapi]`."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Literal
+from contextlib import AbstractAsyncContextManager
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Header, HTTPException
 
 from ..application.countersign import Countersign, VerifiedCall
+from ..application.purge import DEFAULT_PURGE_INTERVAL_SECONDS, Purgeable, Sleep, purging
 from ..domain.errors import CountersignError
 
 HTTP_STATUS_BY_CODE: dict[str, int] = {
@@ -63,3 +66,23 @@ def countersigned(
             raise _http_error(error.code, str(error)) from None
 
     return dependency
+
+
+def purge_lifespan(
+    countersign: Purgeable,
+    *,
+    every_seconds: int = DEFAULT_PURGE_INTERVAL_SECONDS,
+    on_purged: Callable[[int], object] | None = None,
+    sleep: Sleep = asyncio.sleep,
+) -> Callable[[Any], AbstractAsyncContextManager[None]]:
+    """A FastAPI `lifespan` that purges expired spent-token records every `every_seconds`.
+
+    Pass it as `FastAPI(lifespan=purge_lifespan(countersign))`. An app that already has a
+    lifespan enters `purging(countersign)` inside its own instead. Failures are logged on the
+    `agent_tool_confirm` logger and the next interval tries again.
+    """
+
+    def lifespan(_app: Any) -> AbstractAsyncContextManager[None]:
+        return purging(countersign, every_seconds=every_seconds, on_purged=on_purged, sleep=sleep)
+
+    return lifespan

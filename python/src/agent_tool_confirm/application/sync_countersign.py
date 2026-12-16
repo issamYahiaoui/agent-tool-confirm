@@ -1,5 +1,6 @@
 """The same use case for code that is not async: Django, Flask, Celery tasks, scripts."""
 
+import math
 import time
 from collections.abc import Callable, Iterable
 
@@ -47,6 +48,13 @@ class SyncCountersign(CountersignCore):
     def reject(self, token: str, *, tool: str | None = None, audience: str | None = None) -> VerifiedCall:
         """The human rejected: verify and spend, so the token can never be confirmed later."""
         return self._spend(token, tool, audience)
+
+    def purge_expired(self) -> int:
+        """Delete spent-token records whose token has expired, leeway included, by this clock.
+
+        Returns how many were removed. Call it from a scheduled job (cron, Celery beat).
+        """
+        return self._store.purge_expired(math.floor(self._now()))
 
     def _spend(self, token: str, tool: str | None, audience: str | None) -> VerifiedCall:
         verified = self._check_spendable(token, tool, audience)

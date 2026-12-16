@@ -153,8 +153,8 @@ To rotate: deploy with the new key added as `active` and the old one kept; wait 
 
 | Store | Import | One confirm costs | Expired records |
 |---|---|---|---|
-| Memory | `MemorySpentTokenStore` (or `SyncMemorySpentTokenStore` in Python) from the main package | a map lookup | `purgeExpired(now)` |
-| Postgres | `PostgresSpentTokenStore` from `agent-tool-confirm/drizzle`, `SqlSpentTokenStore` (or `SyncSqlSpentTokenStore`) from `agent_tool_confirm.sql` | one `INSERT … ON CONFLICT DO NOTHING` | `purgeExpired(now)` |
+| Memory | `MemorySpentTokenStore` (or `SyncMemorySpentTokenStore` in Python) from the main package | a map lookup | `countersign.purgeExpired()`, or on a schedule (below) |
+| Postgres | `PostgresSpentTokenStore` from `agent-tool-confirm/drizzle`, `SqlSpentTokenStore` (or `SyncSqlSpentTokenStore`) from `agent_tool_confirm.sql` | one `INSERT … ON CONFLICT DO NOTHING` | `countersign.purgeExpired()`, or on a schedule (below) |
 | Redis or Valkey | `RedisSpentTokenStore` from `agent-tool-confirm/redis`, and from `agent_tool_confirm.redis` | one `SET <prefix><jti> 1 NX EXAT <exp>` | Redis deletes them itself |
 
 ```ts
@@ -173,6 +173,25 @@ from agent_tool_confirm.redis import RedisSpentTokenStore  # extra: redis
 
 store = RedisSpentTokenStore(Redis.from_url(os.environ["REDIS_URL"]))
 ```
+
+#### Purging expired records
+
+A spent record only matters until its token expires, so the memory and SQL stores can drop it after that. `countersign.purgeExpired()` (`await countersign.purge_expired()` in Python) deletes every record whose token expired, leeway included, by the instance's own clock, and returns how many it removed. To run it on an interval while the app is up:
+
+```ts
+CountersignModule.forRoot({ countersign, purge: true }); // NestJS: every 300 s; or { everySeconds: 60 }
+const schedule = schedulePurge(countersign, { everySeconds: 300 }); // anywhere else; schedule.stop()
+```
+
+```python
+from agent_tool_confirm import purging
+from agent_tool_confirm.fastapi import purge_lifespan
+
+app = FastAPI(lifespan=purge_lifespan(countersign))  # every 300 s; every_seconds=60 to change it
+# Already have a lifespan? Wrap its yield: `async with purging(countersign): yield`
+```
+
+The default interval is 300 seconds, the default token lifetime, so the table holds about two lifetimes of rows at most. One purge runs at a time; a failed one is logged (NestJS `Logger`, Python `agent_tool_confirm` logger) and the next interval tries again. The timer does not keep a Node process alive. Purging is off unless you ask for it, and the Redis store does not need it. With several replicas each one purges; the delete is idempotent, so that only costs a query. Code that is not async calls `SyncCountersign.purge_expired()` from cron or a task scheduler. ([ADR 0019](docs/adr/0019-scheduled-purge.md))
 
 Both languages use the same key prefix, so a TypeScript and a Python service can share one Redis the way they share one Postgres table. Redis removes a key at the token's expiry plus `leewaySeconds`, measured on the Redis server's clock: keep it in sync with the application servers, or raise the leeway by the drift you expect. With persistence off, a Redis restart forgets which unexpired tokens were spent. ([ADR 0014](docs/adr/0014-redis-store.md))
 
@@ -274,20 +293,20 @@ Install from this repository for now: `pnpm add ./ts` or `uv add ./python`. Regi
 <!-- NUMBERS:START -->
 | What | TypeScript | Python | How it was measured |
 |---|---|---|---|
-| Library source | 1271 lines | 1008 lines | `scc` code lines in `ts/src`, `python/src` |
-| Tests | 1415 lines, 191 tests | 1084 lines, 186 tests | `scc`; Vitest and pytest reports |
-| Example app | 2955 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
-| Line coverage | 97.98% | 98.18% | V8 coverage; coverage.py |
-| Test suite wall time | 4.24 s | 7.63 s | whole suite incl. PGlite / SQLite stores |
+| Library source | 1355 lines | 1094 lines | `scc` code lines in `ts/src`, `python/src` |
+| Tests | 1599 lines, 203 tests | 1238 lines, 198 tests | `scc`; Vitest and pytest reports |
+| Example app | 2963 lines | | NestJS and FastAPI backends and the Next.js card, `scc` on `examples/` |
+| Line coverage | 98.12% | 98.31% | V8 coverage; coverage.py |
+| Test suite wall time | 3.51 s | 5.88 s | whole suite incl. PGlite / SQLite stores |
 | Direct runtime dependencies | 1 (zod) | 1 (pydantic) | `dependencies` in package.json / pyproject.toml; extras are optional |
-| Package size | 38.3 KB packed | 25.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
+| Package size | 41.2 KB packed | 27.5 KB wheel | `npm pack --dry-run`; `uv build --wheel` |
 | Token size (HMAC / Ed25519) | 365 / 408 bytes | 365 / 408 bytes | refund call with 4 arguments |
 | Sign, HMAC (p50 / p95) | 17.29 / 34.66 µs | 62.65 / 94.06 µs | `preview()`, 1000 runs after warm-up |
 | Verify, HMAC (p50 / p95) | 9.81 / 18.47 µs | 12.77 / 19.01 µs | `inspect()`: signature, expiry, schema |
 | Preview + confirm, HMAC (p50 / p95) | 19.7 / 43.74 µs | 91.86 / 129.84 µs | with the in-memory spent store |
 | Sign / verify, Ed25519 (p50) | 56.28 / 136.05 µs | 113.9 / 140.49 µs | node:crypto; `cryptography` |
 
-Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `2074fcd`, 2026-12-15. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
+Measured on Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU), Node v22.23.5 and CPython 3.12.3, commit `7eda2fa`, 2026-12-04. Size and test rows: commit `142296f`, 2026-12-16. Raw samples: [`bench/results/`](bench/results/). Regenerate with `make stats bench`.
 <!-- NUMBERS:END -->
 
 ## How it works
@@ -387,7 +406,7 @@ CI deploys a static site with these docs, the demo, the walkthrough video, the l
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues). Next up: scheduled purge helpers.
+Planned work is tracked in [GitHub issues](https://github.com/issamYahiaoui/agent-tool-confirm/issues).
 
 ## License
 

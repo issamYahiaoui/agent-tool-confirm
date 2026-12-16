@@ -14,6 +14,7 @@ from .adapters.key_ring import (
 )
 from .adapters.memory_store import MemorySpentTokenStore, SyncMemorySpentTokenStore
 from .application.countersign import Countersign, CountersignCore, Preview, VerifiedCall
+from .application.purge import DEFAULT_PURGE_INTERVAL_SECONDS, Purgeable, purge_periodically, purging
 from .application.sync_countersign import SyncCountersign
 from .domain.canonical_json import canonical_json
 from .domain.errors import (
@@ -34,6 +35,7 @@ from .ports import Signer, SpentTokenStore, SyncSpentTokenStore, Verifier
 
 __all__ = [
     "DEFAULT_KEY_RING_VARIABLE",
+    "DEFAULT_PURGE_INTERVAL_SECONDS",
     "TOKEN_PREFIX",
     "AudienceMismatchError",
     "BadSignatureError",
@@ -50,6 +52,7 @@ __all__ = [
     "MalformedTokenError",
     "MemorySpentTokenStore",
     "Preview",
+    "Purgeable",
     "Signer",
     "SpentTokenStore",
     "SyncCountersign",
@@ -66,4 +69,6 @@ __all__ = [
     "canonical_json",
     "decode_token",
     "parse_key_ring",
+    "purge_periodically",
+    "purging",
 ]
